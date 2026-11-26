@@ -39,6 +39,8 @@ Run from the repo root. Dev tools live in `.venv` (git-ignored).
 - Quality gate scan: `python ~/.claude/hooks/quality_gate.py scan <files>`.
 - Render the kit: `python scripts/render.py --kit kit --target <dir> [--tools claude,codex,opencode]`.
   Render only into a scratch folder; generated files never go into this repo.
+- Dev install (agents, permission rules, hook configs, vendored hooks) into a scratch folder:
+  `python scripts/render.py --kit kit --target <dir> --dev-install [--python <cmd>]`.
 
 ## Code map
 - `kit/`: content copied into target projects; see Layout in `docs/design.md`. No logic.
@@ -46,7 +48,9 @@ Run from the repo root. Dev tools live in `.venv` (git-ignored).
   its partials.
 - `agents_flow/render/`: one module per tool, plus `serialize.py` (YAML/TOML escaping) and
   `targets.py` (registry of renderers; each renderer owns its output folder).
-- `agents_flow/install/writer.py`: writes rendered files, only inside the target.
+- `agents_flow/install/`: `writer.py` writes only inside the target; `dev_install.py`, `vendor.py`
+  (hook code copy), `tool_config/` (per-tool permission and hook config), `templates/` (OpenCode shim).
+- `agents_flow/permissions/rules.py`: reads `kit/permissions/rules.toml`.
 - `agents_flow/cli.py`: argument parsing; `scripts/render.py` only calls it.
 - `tests/` mirrors `agents_flow/`. `tests/fixtures/kit/` holds fake agents; tests never read `kit/`.
 

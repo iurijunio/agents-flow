@@ -1,0 +1,41 @@
+# Test rules in the kit format; tests never read kit/.
+format_version = 1
+
+[[rule]]
+category = "push"
+effect = "ask"
+reason = "Push needs the user."
+commands = ["git push"]
+
+[[rule]]
+category = "branch"
+effect = "ask"
+reason = "Branch change needs the user."
+commands = ["git checkout", "git reset --hard", "git rebase"]
+
+[[rule]]
+category = "dependency"
+effect = "ask"
+reason = "Dependency change needs the user."
+commands = ["npm install", "pip install", "uv add", "go get"]
+
+[[rule]]
+category = "delete"
+effect = "ask"
+reason = "Delete needs the user."
+commands = ["rm", "rmdir", "del", "Remove-Item", "git rm", "git clean"]
+
+[[rule]]
+category = "migration"
+effect = "ask"
+reason = "Migration needs the user."
+commands = ["alembic upgrade"]
+claude_paths = ["**/migrations/**"]
+opencode_paths = ["migrations/*"]
+
+[[rule]]
+category = "push"
+effect = "deny"
+reason = "Force push is blocked."
+shell_globs = ["git push *--force*"]
+codex_prefixes = [["git", "push", ["--force", "-f"]]]

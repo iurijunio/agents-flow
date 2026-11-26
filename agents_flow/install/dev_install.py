@@ -1,0 +1,73 @@
+"""Dev install: the files a scratch project needs to test the hooks inside each real tool.
+
+Writes the tool configs (permission rules and hook entries), the vendored hook code, and a
+`.gitignore` line for the hook state. The full installer (dry run, manifest, update, uninstall)
+comes in a later stage.
+"""
+
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+import agents_flow
+from agents_flow.config.paths import DATA_FOLDER, STATE_FOLDER
+from agents_flow.install.tool_config import claude, codex, opencode
+from agents_flow.install.vendor import vendor_files
+from agents_flow.install.writer import resolve_inside
+from agents_flow.permissions.rules import KIT_RULES, PermissionRule, read_rules
+from agents_flow.render.rendered import RenderedFile
+
+GITIGNORE = PurePosixPath(".gitignore")
+STATE_LINE = f"{DATA_FOLDER}/{STATE_FOLDER}/"
+ConfigWriter = Callable[[Path, tuple[PermissionRule, ...], str], list[RenderedFile]]
+CONFIG_WRITERS: dict[str, ConfigWriter] = {
+    "claude": claude.files,
+    "codex": codex.files,
+    "opencode": opencode.files,
+}
+
+
+def default_python() -> str:
+    """Python command the hooks run: `python` on Windows, `python3` elsewhere."""
+    return "python" if os.name == "nt" else "python3"
+
+
+def package_folder() -> Path:
+    """The `agents_flow` package folder that is vendored."""
+    return Path(agents_flow.__file__).resolve().parent
+
+
+def is_inside_source(target: Path) -> bool:
+    """True when the target is inside the repository of the running package."""
+    return target.resolve().is_relative_to(package_folder().parent)
+
+
+@dataclass(frozen=True)
+class DevInstall:
+    """What to install: the kit folder, the target project, the tools and the Python command."""
+
+    kit: Path
+    target: Path
+    tools: tuple[str, ...]
+    python: str
+
+
+def gitignore_files(target: Path) -> list[RenderedFile]:
+    """The target `.gitignore` with the hook state line appended, or nothing when it is there."""
+    path = resolve_inside(target, GITIGNORE)
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if STATE_LINE in text.splitlines():
+        return []
+    separator = "" if not text or text.endswith("\n") else "\n"
+    return [RenderedFile(GITIGNORE, f"{text}{separator}{STATE_LINE}\n")]
+
+
+def dev_install_files(request: DevInstall) -> list[RenderedFile]:
+    """Every file of the dev install except the agents. Raise RulesError on a bad rules file."""
+    rules_file = request.kit / KIT_RULES
+    rules = read_rules(rules_file)
+    configs = [
+        file for tool in request.tools for file in CONFIG_WRITERS[tool](request.target, rules, request.python)
+    ]
+    return configs + vendor_files(package_folder(), rules_file) + gitignore_files(request.target)

@@ -167,6 +167,8 @@ Common payload fields:
 | UserPromptSubmit | Claude | `decision: "block"` | — | no | — | `additionalContext` or stdout | — |
 | UserPromptSubmit | Codex | `decision: "block"` or exit 2 | — | no | — | `additionalContext` or stdout | — |
 | UserPromptSubmit | OpenCode | no ("no typed rejection API") | — | mutate `event.prompt.text` | — | add text or files | — |
+| SubagentStart | Codex | no (the kit only records the run) | — | — | — | — | `agent_type`, `agent_id` |
+| PostModelRequest | Codex | no (the kit only sums `token_usage`) | — | — | — | — | no |
 
 Event fields the kit reads:
 - PreToolUse: `tool_name`, `tool_input`, `tool_use_id` (Claude, Codex); `tool`, `input` (OpenCode).
@@ -201,8 +203,8 @@ Neutral rules the runtime applies:
 - `kit/`: content copied into target projects: `AGENTS.md`, `agents/`, `partials/`, `skills/`,
   `permissions/` (`rules.toml`, rendered into each tool config by the installer).
 - `agents_flow/`: Python package. Subpackages: `definitions/`, `render/`, `install/`, `config/`
-  (`.agents-flow/config.toml`), `hooks/` (hook logic; each tool config calls these modules, so
-  hooks are tested like other code).
+  (`.agents-flow/config.toml`), `permissions/` (`rules.toml` reader), `hooks/` (hook logic; each
+  tool config calls these modules, so hooks are tested like other code).
 - `scripts/`: thin entry points. `tests/`: mirrors `agents_flow/`.
 - `docs/`: this file, `work/` (active stages), `history.md`.
 
@@ -210,7 +212,11 @@ Folders are created by the stage that first uses them.
 
 ## Roadmap
 - Stage 1: done (see `docs/history.md`).
-- Stage 2: hooks, installer, `kit/AGENTS.md`. State in `docs/work/stage-2-hooks-installer.md`.
+- Stage 2: done (see `docs/history.md`). Open items carried forward:
+  - OpenCode wrote no hook state file in the real run (session id on tool hooks unknown), so the
+    retry limit and "reject once" may not work there. Check before relying on them.
+  - `config/store.py` imports TOML quoting from `render/serialize.py`; `HookEvent.text` and
+    `detail` mean different things per event; the transcript size estimate runs high.
 - Stage 3: workflow skills. Decided:
   - Skills: brainstorm, discovery, clarify, PRD, constitution, autonomous run.
   - Target project docs: `docs/product.md` (one PRD per project; it evolves) and
@@ -226,6 +232,13 @@ Folders are created by the stage that first uses them.
 - Final stage, after the workflow skills: the full installer (dry-run diff, hash manifest, update,
   uninstall, model offer, `AGENTS.md` marker merge, git pre-commit hook, `quality_gate.py` port).
   Stage 2 ships only a dev install into a scratch project, to test hooks in each real tool.
+  Install facts from stage 2 real runs:
+  - Codex runs hooks without the user's PATH: the hook command needs absolute Python and script
+    paths, plus a `commandWindows` PowerShell wrapper on Windows. These paths are per machine,
+    so the installer regenerates them on each machine.
+  - Codex loads project hooks only after project trust and a `/hooks` approval per hook; any
+    command change needs a new approval. Its sandbox fails in `%TEMP%`.
+  - Tool config JSON is UTF-8 without BOM (Codex rejects a BOM).
 - Later stage: visibility for the user (Claude status line with context % and cost, token usage
   report per agent, command and retry) and more automations.
 

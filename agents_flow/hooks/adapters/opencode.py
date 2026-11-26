@@ -20,7 +20,8 @@ Output: empty stdout means allow. Otherwise
     The shim throws `text` on "tool.before" block, sets `input.command` on rewrite, replaces the
     tool result with `text` on "tool.after" (replace_output, and block on a subagent call), and
     appends `text` to the system or prompt on inject (to the tool result on "tool.after"), and
-    appends `text` to `event.prompt.text` on append_prompt.
+    appends `text` to `event.prompt.text` on append_prompt. On "idle" a block sends `text` to the
+    session as a new prompt, so a "reject once" Stop check is real: the next idle passes.
 A "tool.after" on the subagent tool becomes SUBAGENT_STOP, because OpenCode has no such event.
 Source: https://opencode.ai/docs/build/plugins/server/ (see "Hook capabilities" in docs/design.md).
 """
@@ -73,6 +74,7 @@ SUPPORTED = {
     EventKind.SESSION_START: frozenset({Action.INJECT}),
     EventKind.PRE_COMPACT: frozenset({Action.INJECT}),
     EventKind.PROMPT: frozenset({Action.INJECT, Action.APPEND_PROMPT}),
+    EventKind.STOP: frozenset({Action.BLOCK}),
 }
 
 

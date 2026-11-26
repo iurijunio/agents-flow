@@ -6,10 +6,17 @@ from agents_flow.hooks.guards.d2_commands import (
     INSTALL,
     MAX_DEPTH,
     PUSH,
+    WHAT,
+    CommandRules,
     Finding,
+    command_rules,
     findings,
     git_subcommand,
 )
+from agents_flow.permissions.rules import Category, read_rules
+from tests.hooks.conftest import RULES_FIXTURE
+
+RULES = command_rules(read_rules(RULES_FIXTURE))
 
 
 @pytest.mark.parametrize(
@@ -24,6 +31,10 @@ from agents_flow.hooks.guards.d2_commands import (
         ("git push --force-with-lease", FORCE_PUSH),
         ("npm install left-pad", INSTALL),
         ("python -m pip install requests", INSTALL),
+        ("npm -g install foo", INSTALL),
+        ("pip --quiet install x", INSTALL),
+        ("git rebase -i main", WHAT[Category.BRANCH]),
+        ("alembic upgrade head", WHAT[Category.MIGRATION]),
         ("npx create-thing app", INSTALL),
         ("pnpm dlx tool", INSTALL),
         ("yarn dlx tool", INSTALL),
@@ -35,7 +46,7 @@ from agents_flow.hooks.guards.d2_commands import (
     ],
 )
 def test_push_and_install(command, what):
-    assert [found.what for found in findings(command)] == [what]
+    assert [found.what for found in findings(command, RULES)] == [what]
 
 
 @pytest.mark.parametrize(
@@ -53,7 +64,7 @@ def test_push_and_install(command, what):
     ],
 )
 def test_deletes_keep_their_targets(command, targets):
-    assert findings(command) == [Finding(DELETE, targets)]
+    assert findings(command, RULES) == [Finding(DELETE, targets)]
 
 
 @pytest.mark.parametrize(
@@ -68,7 +79,7 @@ def test_deletes_keep_their_targets(command, targets):
     ],
 )
 def test_delete_scripts_have_unknown_targets(command):
-    assert findings(command) == [Finding(DELETE)]
+    assert findings(command, RULES) == [Finding(DELETE)]
 
 
 @pytest.mark.parametrize(
@@ -85,13 +96,31 @@ def test_delete_scripts_have_unknown_targets(command):
     ],
 )
 def test_other_commands_have_no_findings(command):
-    assert findings(command) == []
+    assert findings(command, RULES) == []
 
 
 def test_deep_nesting_counts_as_a_delete():
-    assert findings("ls", depth=MAX_DEPTH + 1) == [Finding(DELETE)]
+    assert findings("ls", RULES, depth=MAX_DEPTH + 1) == [Finding(DELETE)]
 
 
 def test_git_subcommand_skips_global_options():
     assert git_subcommand(["git", "-C", "d", "--no-pager", "log", "-1"]) == ("log", ["-1"])
     assert git_subcommand(["ls"]) == ("", [])
+
+
+def test_command_rules_put_longer_prefixes_first():
+    prefixes = [prefix for prefix, _ in RULES.prefixes]
+    assert prefixes == sorted(prefixes, key=len, reverse=True)
+    assert ("remove-item",) in prefixes
+
+
+def test_program_names_ignore_case_and_exe():
+    assert findings("REMOVE-ITEM a", RULES) == [Finding(DELETE, ("a",))]
+    assert findings("git.exe push", RULES) == [Finding(PUSH)]
+
+
+def test_without_rules_only_shell_cases_remain():
+    empty = CommandRules()
+    assert findings("npm install x", empty) == []
+    assert findings("git push --force", empty) == [Finding(FORCE_PUSH)]
+    assert findings("find . -delete", empty) == [Finding(DELETE)]

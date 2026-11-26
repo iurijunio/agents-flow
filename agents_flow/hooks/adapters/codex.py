@@ -3,6 +3,8 @@
 Source: https://learn.chatgpt.com/docs/hooks (see "Hook capabilities" in docs/design.md).
 Codex tool hooks do not name the acting agent, so `agent` is None on tool events; the
 `tracking` hook package records the active subagents from SubagentStart and SubagentStop.
+`SUPPORTED` lists every event the installer wires; SubagentStart and PostModelRequest only record
+state, so they support no action.
 """
 
 from agents_flow.hooks.adapters.command_hooks import (
@@ -35,6 +37,8 @@ SUPPORTED = {
     EventKind.SESSION_START: frozenset({Action.INJECT}),
     EventKind.PRE_COMPACT: frozenset({Action.BLOCK}),
     EventKind.PROMPT: frozenset({Action.BLOCK, Action.INJECT}),
+    EventKind.SUBAGENT_START: frozenset(),
+    EventKind.MODEL_REQUEST: frozenset(),
 }
 
 

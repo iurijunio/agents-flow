@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from agents_flow.hooks.adapters.contract import PayloadError
-from agents_flow.hooks.adapters.opencode import parse, render
+from agents_flow.hooks.adapters.opencode import SUPPORTED, parse, render
 from agents_flow.hooks.events import MAIN_AGENT, Action, Decision, EventKind, ToolKind
 
 
@@ -82,3 +82,7 @@ def test_patch_tool_reads_paths_from_patch_text(payload):
     data = {**payload("opencode", "tool_before_read"), "tool": "patch", "input": {"patchText": patch}}
     call = parse(data).call
     assert (call.kind, call.paths, call.deleted) == (ToolKind.EDIT, ("a.py", "b.py"), ("b.py",))
+
+
+def test_stop_block_is_supported_so_reject_once_is_real():
+    assert SUPPORTED[EventKind.STOP] == frozenset({Action.BLOCK})

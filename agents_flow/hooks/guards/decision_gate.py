@@ -1,19 +1,26 @@
 """Decision gate (D2): push, package install, delete, migration or contract edit needs the user.
 
 The call asks the user where the tool can; elsewhere it degrades to a block. The text tells the
-agent to return DECISION_NEEDED. Shell cases come from `d2_commands`. Edits (including Codex
-`apply_patch`) ask for a delete, a file under a migration folder, or a `contract_paths` match.
+agent to return DECISION_NEEDED. Shell cases come from `d2_commands`, with the command prefixes of
+the vendored `rules.toml`; a missing or bad rules file logs a warning and keeps the shell-only cases.
+Edits (including Codex `apply_patch`) ask for a delete, a file under a migration folder, or a
+`contract_paths` match.
 Sole exception: deleting a finished work file, one whose file name is a whole word in the
 history file (a history line ends with it, for example `stage-2-hooks-installer.md`; D3).
 """
 
+import logging
 import re
 from fnmatch import fnmatch
 
+from agents_flow.config.paths import rules_path
 from agents_flow.hooks.events import Decision, EventKind, HookEvent, ToolCall, ToolKind
-from agents_flow.hooks.guards.d2_commands import DELETE, findings
+from agents_flow.hooks.guards.d2_commands import DELETE, CommandRules, command_rules, findings
 from agents_flow.hooks.handlers import HookContext
 from agents_flow.hooks.project_paths import parts, relative
+from agents_flow.permissions.rules import RulesError, read_rules
+
+LOGGER = logging.getLogger(__name__)
 
 WORK_FOLDER = "docs/work/"
 HISTORY_FILE = "docs/history.md"
@@ -38,9 +45,18 @@ def deletion_allowed(paths: tuple[str, ...], context: HookContext, event: HookEv
     return bool(paths) and all(finished_work_file(path, context, event) for path in paths)
 
 
+def load_command_rules(context: HookContext) -> CommandRules:
+    """D2 command prefixes from the vendored rules; none when the file is missing or bad."""
+    try:
+        return command_rules(read_rules(rules_path(context.root)))
+    except RulesError as error:
+        LOGGER.warning("agents-flow: permission rules ignored, shell-only checks remain: %s", error)
+        return CommandRules()
+
+
 def shell_reason(call: ToolCall, context: HookContext, event: HookEvent) -> str:
     """What in the command needs the user, or '' when nothing does."""
-    for found in findings(call.command):
+    for found in findings(call.command, load_command_rules(context)):
         if not (found.what == DELETE and deletion_allowed(found.targets, context, event)):
             return found.what
     return ""

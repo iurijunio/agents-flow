@@ -1,8 +1,11 @@
+import shutil
 from pathlib import Path
 
 import pytest
 
 from agents_flow.cli import EXIT_INVALID, main
+from agents_flow.install.dev_install import package_folder
+from tests.hooks.conftest import RULES_FIXTURE
 
 
 def test_main_renders_all_tools(fixture_kit: Path, tmp_path: Path, capsys):
@@ -39,3 +42,28 @@ def test_main_reports_validation_errors(temp_kit, tmp_path: Path, capsys):
 def test_main_rejects_unknown_tool(fixture_kit: Path, tmp_path: Path):
     with pytest.raises(SystemExit):
         main(["--kit", str(fixture_kit), "--target", str(tmp_path), "--tools", "claude,cursor"])
+
+
+def test_dev_install_refuses_the_source_repository(fixture_kit: Path, capsys):
+    target = package_folder().parent / "scratch-install"
+    assert main(["--kit", str(fixture_kit), "--target", str(target), "--dev-install"]) == EXIT_INVALID
+    assert "inside the agents-flow repository" in capsys.readouterr().err
+    assert not target.exists()
+
+
+def test_dev_install_reports_missing_rules(fixture_kit: Path, tmp_path: Path, capsys):
+    assert main(["--kit", str(fixture_kit), "--target", str(tmp_path), "--dev-install"]) == EXIT_INVALID
+    assert capsys.readouterr().err.startswith("Dev install failed:\n- ")
+    assert not any(tmp_path.iterdir())
+
+
+def test_dev_install_reports_a_bad_tool_config(fixture_kit: Path, tmp_path: Path, capsys):
+    kit = tmp_path / "kit"
+    shutil.copytree(fixture_kit, kit)
+    (kit / "permissions").mkdir()
+    shutil.copyfile(RULES_FIXTURE, kit / "permissions" / "rules.toml")
+    target = tmp_path / "project"
+    target.mkdir()
+    (target / "opencode.json").write_text("[]", encoding="utf-8")
+    assert main(["--kit", str(kit), "--target", str(target), "--dev-install"]) == EXIT_INVALID
+    assert "opencode.json: must hold a JSON object" in capsys.readouterr().err

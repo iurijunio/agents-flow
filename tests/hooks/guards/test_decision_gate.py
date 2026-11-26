@@ -6,6 +6,11 @@ from agents_flow.hooks.guards.decision_gate import gate_decisions
 from tests.hooks.hook_context import make_context, make_event
 
 
+@pytest.fixture(autouse=True)
+def rules(vendored_rules):
+    return vendored_rules
+
+
 def shell(root, command):
     return make_event(EventKind.PRE_TOOL, root, call=ToolCall(ToolKind.SHELL, "Bash", command=command))
 
@@ -36,6 +41,8 @@ def finished_work_file(root):
         ("git push origin main --force", "git force push"),
         ("npx some-tool", "package install"),
         ("python -c \"import shutil; shutil.rmtree('x')\"", "file or folder delete"),
+        ("git reset --hard HEAD~1", "branch change or history rewrite"),
+        ("git rebase main", "branch change or history rewrite"),
     ],
 )
 def test_d2_commands_ask_the_user(tmp_path, command, what):
@@ -109,3 +116,11 @@ def test_other_events_pass(tmp_path):
         EventKind.POST_TOOL, tmp_path, call=ToolCall(ToolKind.SHELL, "Bash", command="git push")
     )
     assert gate_decisions(event, make_context(tmp_path)).action is Action.ALLOW
+
+
+def test_missing_rules_keep_the_shell_only_checks(tmp_path, rules, caplog):
+    rules.unlink()
+    context = make_context(tmp_path)
+    assert gate_decisions(shell(tmp_path, "npm install x"), context).action is Action.ALLOW
+    assert gate_decisions(shell(tmp_path, "npx tool"), context).action is Action.ASK
+    assert "permission rules ignored" in caplog.text

@@ -5,6 +5,8 @@ from pathlib import Path
 DATA_FOLDER = ".agents-flow"
 CONFIG_FILE = "config.toml"
 STATE_FOLDER = "state"
+HOOKS_FOLDER = "hooks"
+RULES_FILE = "rules.toml"
 ROOT_MARKERS = (DATA_FOLDER, ".git")
 
 
@@ -25,3 +27,13 @@ def config_path(root: Path) -> Path:
 def state_folder(root: Path) -> Path:
     """Folder of the per-session hook state files (git-ignored)."""
     return root / DATA_FOLDER / STATE_FOLDER
+
+
+def hooks_folder(root: Path) -> Path:
+    """Folder of the vendored hook code and its entry script."""
+    return root / DATA_FOLDER / HOOKS_FOLDER
+
+
+def rules_path(root: Path) -> Path:
+    """Vendored copy of the permission rules that the decision gate reads."""
+    return hooks_folder(root) / RULES_FILE
