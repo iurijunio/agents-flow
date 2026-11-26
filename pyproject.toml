@@ -1,0 +1,28 @@
+[project]
+name = "agents-flow"
+version = "0.1.0"
+description = "Installable agent engineering kit for Claude Code, Codex and OpenCode."
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest==8.4.2",
+    "ruff==0.14.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "B", "BLE", "S110", "SIM", "UP", "PL", "RUF"]
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-statements = 30
+max-branches = 10
