@@ -1,4 +1,4 @@
-"""Command line: render a kit's agent definitions into a target project, or dev-install the kit."""
+"""Command line: render a kit's agents and skills into a target project, or dev-install the kit."""
 
 import argparse
 import sys
@@ -6,12 +6,14 @@ from pathlib import Path
 
 from agents_flow.definitions.loader import load_kit
 from agents_flow.definitions.model import DefinitionError
+from agents_flow.definitions.skill_loader import load_skills
 from agents_flow.install.dev_install import DevInstall, default_python, dev_install_files, is_inside_source
+from agents_flow.install.instructions import InstructionsError, skip_notice
 from agents_flow.install.tool_config.json_files import ConfigFileError
 from agents_flow.install.writer import write_files
 from agents_flow.permissions.rules import RulesError
 from agents_flow.render.rendered import RenderedFile
-from agents_flow.render.targets import RENDERERS, render_all
+from agents_flow.render.targets import RENDERERS, render_all, render_skills
 
 EXIT_INVALID = 1
 
@@ -27,8 +29,8 @@ def parse_tools(text: str) -> tuple[str, ...]:
 
 def build_parser() -> argparse.ArgumentParser:
     """Arguments: --kit, --target, --tools, --dev-install, --python."""
-    parser = argparse.ArgumentParser(description="Render agents-flow agent definitions.")
-    parser.add_argument("--kit", type=Path, required=True, help="kit folder with agents/ and partials/")
+    parser = argparse.ArgumentParser(description="Render agents-flow agents and skills.")
+    parser.add_argument("--kit", type=Path, required=True, help="kit folder (agents/, partials/, skills/)")
     parser.add_argument("--target", type=Path, required=True, help="project folder to write into")
     parser.add_argument(
         "--tools",
@@ -55,8 +57,21 @@ def report(title: str, issues: list[str]) -> int:
     return EXIT_INVALID
 
 
+def kit_files(kit: Path, tools: tuple[str, ...]) -> list[RenderedFile]:
+    """Rendered agents, then rendered skills. Raise one DefinitionError with agent and skill issues."""
+    files, issues = [], []
+    for load, render in ((load_kit, render_all), (load_skills, render_skills)):
+        try:
+            files += render(load(kit), tools)
+        except DefinitionError as error:
+            issues += error.issues
+    if issues:
+        raise DefinitionError(issues)
+    return files
+
+
 def install_files(args: argparse.Namespace) -> list[RenderedFile]:
-    """Dev install files. Raise RulesError or ConfigFileError on bad input."""
+    """Dev install files. Raise RulesError, ConfigFileError or InstructionsError on bad input."""
     return dev_install_files(DevInstall(args.kit, args.target, args.tools, args.python))
 
 
@@ -66,14 +81,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.dev_install and is_inside_source(args.target):
         return report("Dev install refused:", [f"{args.target} is inside the agents-flow repository"])
     try:
-        files = render_all(load_kit(args.kit), args.tools)
+        files = kit_files(args.kit, args.tools)
     except DefinitionError as error:
-        return report("Invalid agent definitions:", list(error.issues))
+        return report("Invalid kit definitions:", list(error.issues))
+    notice = None
     if args.dev_install:
+        notice = skip_notice(args.target)
         try:
             files += install_files(args)
-        except (RulesError, ConfigFileError) as error:
+        except (RulesError, ConfigFileError, InstructionsError) as error:
             return report("Dev install failed:", [str(error)])
     written = write_files(args.target, files)
-    print(f"Rendered {len(written)} files into {args.target}")
+    print("\n".join(filter(None, [notice, f"Rendered {len(written)} files into {args.target}"])))
     return 0

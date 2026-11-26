@@ -4,12 +4,13 @@ The dispatcher keeps only the strongest decision. Two separate blocking handlers
 reason while its "rejected once" flag is already set, so the checks share one handler.
 """
 
+from agents_flow.hooks.checks.autonomous_stop import check_autonomous_stop
 from agents_flow.hooks.checks.junk import check_junk
 from agents_flow.hooks.checks.response_size import check_response_size
 from agents_flow.hooks.events import Action, Decision, HookEvent
 from agents_flow.hooks.handlers import HookContext, run_handler
 
-TURN_END_CHECKS = (check_response_size, check_junk)
+TURN_END_CHECKS = (check_response_size, check_junk, check_autonomous_stop)
 
 
 def check_turn_end(event: HookEvent, context: HookContext) -> Decision:

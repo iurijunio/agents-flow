@@ -1,8 +1,8 @@
-"""Neutral agent definition: the validated form of one `kit/agents/<name>.md` file."""
+"""Neutral definitions: the validated form of `kit/agents/<name>.md` and `kit/skills/<name>/SKILL.md`."""
 
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 class Tier(StrEnum):
@@ -40,3 +40,23 @@ class DefinitionError(Exception):
     def __init__(self, issues: list[str]) -> None:
         self.issues = tuple(issues)
         super().__init__("\n".join(self.issues))
+
+
+@dataclass(frozen=True)
+class SkillFile:
+    """A file of a skill folder other than `SKILL.md`, copied unchanged."""
+
+    path: PurePosixPath
+    content: str
+
+
+@dataclass(frozen=True)
+class SkillDefinition:
+    """One skill, with partials already appended to the body."""
+
+    name: str
+    description: str
+    partials: tuple[str, ...]
+    body: str
+    files: tuple[SkillFile, ...]
+    source: Path

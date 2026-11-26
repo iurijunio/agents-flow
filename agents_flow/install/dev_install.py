@@ -1,7 +1,8 @@
 """Dev install: the files a scratch project needs to test the hooks inside each real tool.
 
-Writes the tool configs (permission rules and hook entries), the vendored hook code, and a
-`.gitignore` line for the hook state. The full installer (dry run, manifest, update, uninstall)
+Writes the tool configs (permission rules and hook entries), the vendored hook code, the kit
+`AGENTS.md` with a `CLAUDE.md` pointer (only when the target has neither), and a `.gitignore`
+line for the hook state. The full installer (dry run, manifest, update, uninstall)
 comes in a later stage.
 """
 
@@ -12,6 +13,7 @@ from pathlib import Path, PurePosixPath
 
 import agents_flow
 from agents_flow.config.paths import DATA_FOLDER, STATE_FOLDER
+from agents_flow.install.instructions import instruction_files
 from agents_flow.install.tool_config import claude, codex, opencode
 from agents_flow.install.vendor import vendor_files
 from agents_flow.install.writer import resolve_inside
@@ -64,10 +66,12 @@ def gitignore_files(target: Path) -> list[RenderedFile]:
 
 
 def dev_install_files(request: DevInstall) -> list[RenderedFile]:
-    """Every file of the dev install except the agents. Raise RulesError on a bad rules file."""
+    """Every dev install file except agents and skills. Raise RulesError or InstructionsError."""
     rules_file = request.kit / KIT_RULES
     rules = read_rules(rules_file)
     configs = [
         file for tool in request.tools for file in CONFIG_WRITERS[tool](request.target, rules, request.python)
     ]
-    return configs + vendor_files(package_folder(), rules_file) + gitignore_files(request.target)
+    vendored = vendor_files(package_folder(), rules_file)
+    instructions = instruction_files(request.kit, request.target)
+    return configs + vendored + instructions + gitignore_files(request.target)

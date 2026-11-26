@@ -74,9 +74,9 @@ def yaml_field(key: str, value: YamlValue) -> list[str]:
     return lines
 
 
-def yaml_frontmatter(comment: str, fields: dict[str, YamlValue]) -> str:
-    """Write a `---` block whose first line is a YAML comment."""
-    lines = ["---", f"# {checked_comment(comment)}"]
+def yaml_frontmatter(comment: str | None, fields: dict[str, YamlValue]) -> str:
+    """Write a `---` block whose first line is a YAML comment, when one is given."""
+    lines = ["---"] if comment is None else ["---", f"# {checked_comment(comment)}"]
     for key, value in fields.items():
         lines.extend(yaml_field(key, value))
     lines.append("---")
@@ -86,6 +86,13 @@ def yaml_frontmatter(comment: str, fields: dict[str, YamlValue]) -> str:
 def markdown_document(frontmatter: str, body: str) -> str:
     """Join frontmatter and body with one blank line."""
     return f"{frontmatter}\n{body}"
+
+
+def html_comment(comment: str) -> str:
+    """Write a one-line HTML comment. Raise ValueError when the text would close it early."""
+    if "--" in comment:
+        raise ValueError("HTML comment must not contain '--'")
+    return f"<!-- {checked_comment(comment)} -->"
 
 
 def toml_comment(comment: str) -> str:

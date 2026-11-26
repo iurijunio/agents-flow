@@ -24,6 +24,8 @@ TOKENS_USED_KEY = "tokens_used"
 """Shared state key: tokens of the session's model requests (int)."""
 ACTIVE_SUBAGENTS_KEY = "active_subagents"
 """Shared state key: run key -> agent type of the subagents that run now."""
+AUTONOMOUS_REQUESTED_KEY = "autonomous_requested"
+"""Shared state key: true once this session asked for an autonomous run (bool)."""
 
 
 class StateLockError(OSError):
@@ -135,3 +137,8 @@ def read_active_runs(state: SessionState) -> dict[str, str]:
 def active_subagents(state: SessionState) -> tuple[str, ...]:
     """Sorted agent types of the active subagents; one entry per run."""
     return tuple(sorted(read_active_runs(state).values()))
+
+
+def read_autonomous_requested(state: SessionState) -> bool:
+    """True when this session asked for an autonomous run; a corrupt value counts as no."""
+    return state.get(AUTONOMOUS_REQUESTED_KEY) is True

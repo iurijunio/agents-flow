@@ -8,13 +8,13 @@ from agents_flow.definitions.model import Access, Tier
 
 NAME_PATTERN = re.compile(r"[a-z0-9-]{1,64}")
 MAX_DESCRIPTION_LENGTH = 1024
-REQUIRED_KEYS = ("name", "description", "tier", "access", "partials")
+AGENT_KEYS = ("name", "description", "tier", "access", "partials")
 
 
-def check_keys(fields: dict[str, object]) -> list[str]:
+def check_keys(fields: dict[str, object], required: tuple[str, ...]) -> list[str]:
     """Report missing required keys and unknown keys."""
-    issues = [f"{key}: required key is missing" for key in REQUIRED_KEYS if key not in fields]
-    unknown = sorted(set(fields) - set(REQUIRED_KEYS))
+    issues = [f"{key}: required key is missing" for key in required if key not in fields]
+    unknown = sorted(set(fields) - set(required))
     return issues + [f"{key}: unknown key" for key in unknown]
 
 
@@ -64,7 +64,7 @@ def check_partials(value: object, partials_dir: Path) -> list[str]:
 
 def validate_fields(fields: dict[str, object], stem: str, partials_dir: Path) -> list[str]:
     """Run every contract rule and return all issues."""
-    issues = check_keys(fields)
+    issues = check_keys(fields, AGENT_KEYS)
     if "name" in fields:
         issues += check_name(fields["name"], stem)
     if "description" in fields:

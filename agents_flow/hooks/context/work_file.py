@@ -1,23 +1,49 @@
-"""Read and extend the active work file (`docs/work/<id>-<slug>.md`, format D3 in docs/design.md).
+"""Read and extend the active work file (`docs/work/<id>-<slug>.md`).
 
-Sections are `## <Title>` headings. Tasks are `- [ ]` / `- [x]` items; ledger entries are `- `
-items. An item goes on over the indented lines below it.
+This module holds the markers of the work file; `work_format.py` holds the rules that use them.
+Sections are `## <Title>` headings. An item goes on over the indented lines below it.
 """
 
-from pathlib import Path
+import logging
+from pathlib import Path, PurePosixPath
 
 WORK_FOLDER = Path("docs") / "work"
+WORK_SUFFIX = ".md"
 HEADING = "## "
 ITEM = "- "
 OPEN_TASK = "- [ ] "
+DONE_TASK = "- [x] "
+PARKED_TASK = "- [!] "
+TASK_MARKERS = (OPEN_TASK, DONE_TASK, PARKED_TASK)
+PARKED_LABEL = "parked:"
+PARKED_REASON = "— " + PARKED_LABEL
+MODE_PREFIX = "Mode:"
+AUTONOMOUS_MODE = "Mode: autonomous"
+AUTONOMOUS_SKILL = "autonomous"
 GOAL = "Goal"
 TASKS = "Tasks"
 LEDGER = "Ledger"
+LOGGER = logging.getLogger(__name__)
 
 
 def active_work_files(root: Path) -> list[Path]:
     """Work files of the project, sorted by name."""
-    return sorted((root / WORK_FOLDER).glob("*.md"))
+    return sorted((root / WORK_FOLDER).glob("*" + WORK_SUFFIX))
+
+
+def is_work_file(rel: str) -> bool:
+    """True for a project-relative `docs/work/<name>.md` path."""
+    path = PurePosixPath(rel)
+    return path.parent == PurePosixPath(WORK_FOLDER.as_posix()) and path.suffix == WORK_SUFFIX
+
+
+def read_work_lines(path: Path) -> list[str] | None:
+    """The lines of a work file, or None (logged) when it cannot be read."""
+    try:
+        return path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError) as error:
+        LOGGER.warning("agents-flow: work file %s unreadable: %s", path, error)
+        return None
 
 
 def section_bounds(lines: list[str], title: str) -> tuple[int, int] | None:
@@ -47,16 +73,34 @@ def items(lines: list[str]) -> list[str]:
     return joined
 
 
+def is_mode_line(line: str) -> bool:
+    """True for a `Mode:` line."""
+    return line.strip().startswith(MODE_PREFIX)
+
+
 def goal(lines: list[str]) -> str:
-    """The goal paragraph as one line."""
-    return " ".join(line.strip() for line in section(lines, GOAL) if line.strip())
+    """The goal paragraph as one line, without the mode line."""
+    return " ".join(line.strip() for line in section(lines, GOAL) if line.strip() and not is_mode_line(line))
+
+
+def is_autonomous(lines: list[str]) -> bool:
+    """True when the goal section has the `Mode: autonomous` line."""
+    return any(line.strip() == AUTONOMOUS_MODE for line in section(lines, GOAL))
+
+
+def tasks_with(lines: list[str], marker: str) -> list[str]:
+    """Tasks that start with `marker`, without it."""
+    return [item.removeprefix(marker) for item in items(section(lines, TASKS)) if item.startswith(marker)]
 
 
 def open_tasks(lines: list[str]) -> list[str]:
-    """Unchecked tasks, without the checkbox."""
-    return [
-        item.removeprefix(OPEN_TASK) for item in items(section(lines, TASKS)) if item.startswith(OPEN_TASK)
-    ]
+    """Unchecked tasks, without the checkbox. Parked tasks are not open."""
+    return tasks_with(lines, OPEN_TASK)
+
+
+def parked_tasks(lines: list[str]) -> list[str]:
+    """Parked tasks, without the marker."""
+    return tasks_with(lines, PARKED_TASK)
 
 
 def last_ledger_entry(lines: list[str]) -> str:

@@ -4,3 +4,4 @@ One line per finished stage: date, stage, result, then the commit or the work fi
 
 - 2026-11-25 — Stage 1: five neutral subagents in `kit/` and a renderer for Claude Code, Codex and OpenCode (74 tests) — e222ee0
 - 2026-11-26 — Stage 2: hook runtime and hooks for Claude Code, Codex and OpenCode, `kit/AGENTS.md`, neutral permission rules, dev install; hooks verified in all 3 real tools (492 tests) — stage-2-hooks-installer.md
+- 2026-11-26 — Stage 3: six workflow skills (brainstorm, discovery, clarify, prd, constitution, autonomous) rendered for Claude Code, Codex and OpenCode; phase hint, autonomous Stop check and work file check hooks; dev install writes AGENTS.md; verified in all 3 real tools (585 tests) — stage-3-workflow-skills.md

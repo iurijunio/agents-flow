@@ -24,6 +24,7 @@ TOOL_KINDS = {
     "Grep": ToolKind.SEARCH,
     "Glob": ToolKind.SEARCH,
     "Agent": ToolKind.SUBAGENT,
+    "Skill": ToolKind.SKILL,
 }
 PATH_FIELDS = ("file_path", "path")
 RANGE_FIELDS = ("offset", "limit")
@@ -51,6 +52,7 @@ def parse_call(payload: dict) -> ToolCall:
         ranged=any(key in tool_input for key in RANGE_FIELDS),
         prompt=text(tool_input, "prompt"),
         subagent=text(tool_input, "subagent_type"),
+        skill=text(tool_input, "skill"),
         output=response_text(response),
         failed=isinstance(response, str) if "tool_response" in payload else None,
     )

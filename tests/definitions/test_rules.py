@@ -4,6 +4,7 @@ import pytest
 
 from agents_flow.definitions.model import Tier
 from agents_flow.definitions.rules import (
+    AGENT_KEYS,
     MAX_DESCRIPTION_LENGTH,
     check_choice,
     check_description,
@@ -26,7 +27,7 @@ def test_missing_and_unknown_keys_are_reported():
     fields = valid_fields()
     del fields["tier"]
     fields["model"] = "x"
-    assert check_keys(fields) == ["tier: required key is missing", "model: unknown key"]
+    assert check_keys(fields, AGENT_KEYS) == ["tier: required key is missing", "model: unknown key"]
 
 
 @pytest.mark.parametrize("value", ["Agent", "a_b", "", "a" * 65, 7])

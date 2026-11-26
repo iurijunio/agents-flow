@@ -27,3 +27,31 @@ def write_work(root: Path, name: str = "9-sample.md", text: str = WORK) -> Path:
     path = folder / name
     path.write_text(text, encoding="utf-8")
     return path
+
+
+D3_WORK = """# Stage 9 - valid
+
+## Goal
+Ship the valid sample.
+Mode: autonomous
+
+## Decisions
+- One decision.
+
+## Spec
+```gherkin
+Feature: Sample
+  Scenario: Works
+    Given a project
+    When it runs
+    Then it passes
+```
+
+## Tasks
+- [x] T1 - Done task.
+- [ ] T2 - Open task.
+- [!] T3 - Blocked task — parked: needs a D2 decision.
+
+## Ledger
+- 2026-11-26 created.
+"""

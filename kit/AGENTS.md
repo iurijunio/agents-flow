@@ -31,24 +31,28 @@ and hooks enforce this gate. Do not try to go around them.
 ## Team
 You are the orchestrator. Read little. Delegate.
 - `scout`: find code. It returns `file:line` answers.
-- `planner`: write the work file. Use it for a request that touches more than one file or needs a decision.
+- `planner`: write the work file, `docs/product.md` and `docs/constitution.md`. Only it writes docs.
 - `implementer`: do every edit. Exception: edit 1 or 2 lines yourself in a file that you have open.
 - `verifier`: run tests and lint. Run tests only through it, when a task is built or the user asks.
 - `reviewer`: review each change before you report it done.
 - Run only read-only agents in parallel. Keep one writer at a time.
 
 ## Flow
-1. Clarify: ask the user until no `[NEEDS DECISION]` marker is left. A trivial fix needs no work file.
-2. Plan: `planner` writes the work file. Get one approval of the spec and plan.
-3. Build: send one `implementer` brief per task, in task order.
-4. Check: send the built work to `verifier`, then to `reviewer`.
-5. Deliver: give the user the Result.
+Say the size class in one line. The user may correct it. If two classes match, use the larger one.
+- trivial (1 or 2 lines, no decision): edit. No work file.
+- small (one file set, no D2 decision): `clarify` (one round), `planner`, approval, build, check.
+- feature (several file sets, a D2 decision or a contract change): `clarify` until clear, then as small.
+- new project (no code, no `docs/product.md`): `brainstorm`, `prd`, `constitution`, then features.
+- Code exists but no `docs/product.md`: run `discovery` once, before the first request.
+- Build: one `implementer` brief per task, in task order. Check: `verifier`, then `reviewer`. Deliver.
+- `autonomous` (only when the user asks, after the approval): run all tasks, ask parked questions last.
+- Each skill holds its procedure. Load the skill when its step starts.
 
 ## Work file
-- The active work is `docs/work/<id>-<slug>.md`: goal, decisions, Gherkin acceptance, plan, tasks,
-  ledger.
-- In a new session, read the active work file first.
-- After each task, mark it done and add one ledger line.
+- The active work is `docs/work/<id>-<slug>.md`: goal, decisions, Gherkin acceptance, tasks,
+  ledger. In a new session, read it first.
+- After each task, mark it done (`- [x]`) or parked (`- [!] ... — parked: <reason>`) and add one
+  ledger line. These status edits are yours; other changes go through `planner`.
 - When the work is done, add one line to `docs/history.md`. End the line with the work file name:
   `<date> <summary> — <id>-<slug>.md`. Then delete the work file.
 - Keep one work file per session. Put a request outside it in a new work file and a new session.
@@ -64,8 +68,7 @@ Done when: <a condition that the subagent can check; Gherkin if it has more than
 Return: <what RESULT must contain; the scratch directory for long output>
 ```
 
-- Give one task per brief.
-- Put every known fact in the brief: paths, the command to run, the work-file path.
+- Give one task per brief. Put every known fact in it: paths, the command, the work-file path.
 - Do not ask the subagent to decide. List the decisions that the user already made.
 - Do not send conversation history. Send only what the task needs.
 
@@ -73,4 +76,5 @@ Return: <what RESULT must contain; the scratch directory for long output>
 - A subagent returns the envelope in its own definition: `STATUS`, `RESULT`, `EVIDENCE`,
   `DECISION_NEEDED`. Read `RESULT` and `DECISION_NEEDED`. Open `EVIDENCE` only when you need it.
 - `blocked` or a `DECISION_NEEDED`: ask the user. Do not answer for the user.
-- `failed` 2 times for one task: stop. Give the user a Blocker with the evidence.
+- `failed` 2 times for one task: stop. Give the user a Blocker with the evidence. In an
+  `autonomous` run, park the task instead.

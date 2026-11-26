@@ -31,6 +31,7 @@ class ToolKind(StrEnum):
     EDIT = "edit"
     SEARCH = "search"
     SUBAGENT = "subagent"
+    SKILL = "skill"
     OTHER = "other"
 
 
@@ -44,6 +45,7 @@ class ToolCall:
     `ranged` is true when a read asks for a line range. `prompt` and `subagent` are the brief and
     the agent type of a subagent call. `output` and `failed` are set after the call ran;
     `failed` is None when the tool does not say. `deleted` lists the paths an edit deletes.
+    `skill` is the name of the skill a skill call loads.
     """
 
     kind: ToolKind
@@ -56,6 +58,7 @@ class ToolCall:
     output: str = ""
     failed: bool | None = None
     deleted: tuple[str, ...] = ()
+    skill: str = ""
 
 
 @dataclass(frozen=True)

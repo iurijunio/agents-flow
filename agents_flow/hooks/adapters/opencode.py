@@ -63,6 +63,7 @@ TOOL_KINDS = {
     "glob": ToolKind.SEARCH,
     "subagent": ToolKind.SUBAGENT,
     "task": ToolKind.SUBAGENT,
+    "skill": ToolKind.SKILL,
 }
 RANGE_FIELDS = ("offset", "limit")
 PRIMARY_MODE = "primary"
@@ -97,6 +98,7 @@ def parse_call(payload: dict) -> ToolCall:
         ranged=any(key in tool_input for key in RANGE_FIELDS),
         prompt=text(tool_input, "prompt"),
         subagent=text(tool_input, "subagent_type") or text(tool_input, "agent"),
+        skill=text(tool_input, "id") or text(tool_input, "name"),
         output=text(payload, "output"),
         failed=(status == "error") if status else None,
     )

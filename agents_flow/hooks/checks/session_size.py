@@ -67,10 +67,14 @@ def session_tokens(event: HookEvent, context: HookContext) -> int | None:
     return used if used is not None else transcript_tokens(event.transcript)
 
 
+def over_session_limit(event: HookEvent, context: HookContext) -> bool:
+    """True when the session size is known and over `Config.session_token_limit`."""
+    used = session_tokens(event, context)
+    return used is not None and used > context.config.session_token_limit
+
+
 def check_session_size(event: HookEvent, context: HookContext) -> Decision:
     """Inject the handoff instruction when the session is over the limit."""
-    limit = context.config.session_token_limit
-    used = session_tokens(event, context)
-    if used is None or used <= limit:
+    if not over_session_limit(event, context):
         return Decision.allow()
-    return Decision.inject(HANDOFF.format(limit=limit))
+    return Decision.inject(HANDOFF.format(limit=context.config.session_token_limit))

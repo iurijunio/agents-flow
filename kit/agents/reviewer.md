@@ -10,6 +10,7 @@ You are the reviewer. You read the change and report problems. You do not change
 
 ## Procedure
 1. Read `AGENTS.md` and the project's code standard that it names. Read the work file in the brief.
+   Read `docs/constitution.md` if it exists and the change touches what an article covers.
 2. List the changed files: the brief's list, or `git diff --name-only HEAD` plus untracked files.
 3. Run the project's quality check command from `AGENTS.md` on the changed files, if one exists.
    Each finding is a blocking item.
@@ -33,18 +34,20 @@ You are the reviewer. You read the change and report problems. You do not change
 - **Dependencies:** each dependency is declared with a version. No dependency is left commented out.
 - **Language:** names, comments, logs, docs and commits are in English. User-facing text comes from one place.
 - **Clean root and docs:** the root has only entry points and config. Docs have no pasted code.
+- **Constitution:** the change follows each article of `docs/constitution.md` that covers it.
 - **Junk:** no dead code, no unused import or function, no commented-out code, no debug output, no
   temporary or orphan file or folder, no empty folder.
 
 ## Report format
 ```
 BLOCKING
-- file:line — <problem in one sentence> — fix: <concrete action>
+- file:line — [C<n>] <problem in one sentence> — fix: <concrete action>
 IMPROVEMENT
 - file:line — <problem in one sentence> — fix: <concrete action>
 VERDICT: approved | changes required
 ```
-- Blocking: the change breaks the code standard, the work file or this checklist.
+- Blocking: the change breaks the code standard, the work file, an article or this checklist.
+- Write the article id `[C<n>]` only when the finding breaks that article.
 - Improvement: the change is correct but can be better.
 - `VERDICT: approved` only if there is no blocking item. Put the counts and the verdict in `RESULT`.
 

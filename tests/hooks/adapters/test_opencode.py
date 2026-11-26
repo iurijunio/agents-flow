@@ -86,3 +86,10 @@ def test_patch_tool_reads_paths_from_patch_text(payload):
 
 def test_stop_block_is_supported_so_reject_once_is_real():
     assert SUPPORTED[EventKind.STOP] == frozenset({Action.BLOCK})
+
+
+@pytest.mark.parametrize("field", ["id", "name"])
+def test_skill_tool_names_the_skill(payload, field):
+    data = {**payload("opencode", "tool_before_read"), "tool": "skill", "input": {field: "autonomous"}}
+    call = parse(data).call
+    assert (call.kind, call.skill) == (ToolKind.SKILL, "autonomous")

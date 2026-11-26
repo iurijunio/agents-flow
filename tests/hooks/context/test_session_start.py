@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from agents_flow.hooks.context.session_start import inject_work_state, without_timestamps
+from agents_flow.hooks.context.session_start import RESUME_AUTONOMOUS, inject_work_state, without_timestamps
 from agents_flow.hooks.events import Action, EventKind
-from tests.hooks.context.work_text import write_work
+from tests.hooks.context.work_text import D3_WORK, write_work
 from tests.hooks.hook_context import make_context, make_event
 
 
@@ -38,3 +38,15 @@ def test_several_work_files_ask_which_one(tmp_path: Path) -> None:
 
 def test_without_timestamps_keeps_file_lines() -> None:
     assert without_timestamps("2026-01-02T03:04:05Z: run a.py:10:20 at 9:15") == "run a.py:10:20 at"
+
+
+def test_summary_lists_mode_and_parked_tasks(tmp_path: Path) -> None:
+    write_work(tmp_path, text=D3_WORK)
+    lines = start(tmp_path).text.splitlines()
+    assert lines[2:7] == [
+        RESUME_AUTONOMOUS,
+        "Open tasks (1):",
+        "- T2 - Open task.",
+        "Parked tasks (1):",
+        "- T3 - Blocked task — parked: needs a D2 decision.",
+    ]

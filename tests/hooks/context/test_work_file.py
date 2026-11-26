@@ -3,12 +3,15 @@ from pathlib import Path
 from agents_flow.hooks.context.work_file import (
     active_work_files,
     goal,
+    is_autonomous,
+    is_work_file,
     last_ledger_entry,
     open_tasks,
+    parked_tasks,
     section,
     with_ledger_entry,
 )
-from tests.hooks.context.work_text import WORK, write_work
+from tests.hooks.context.work_text import D3_WORK, WORK, write_work
 
 LINES = WORK.splitlines()
 
@@ -49,3 +52,21 @@ def test_entry_goes_after_the_last_ledger_line() -> None:
 
 def test_missing_ledger_is_created() -> None:
     assert with_ledger_entry(["# x"], "- new") == ["# x", "", "## Ledger", "- new"]
+
+
+def test_parked_tasks_are_not_open_and_mode_is_read() -> None:
+    lines = D3_WORK.splitlines()
+    assert open_tasks(lines) == ["T2 - Open task."]
+    assert parked_tasks(lines) == ["T3 - Blocked task — parked: needs a D2 decision."]
+    assert is_autonomous(lines)
+    assert goal(lines) == "Ship the valid sample."
+
+
+def test_without_mode_line_the_run_is_not_autonomous() -> None:
+    assert not is_autonomous(LINES)
+
+
+def test_is_work_file() -> None:
+    assert is_work_file("docs/work/1-a.md")
+    assert not is_work_file("docs/work/sub/1-a.md")
+    assert not is_work_file("docs/product.md")

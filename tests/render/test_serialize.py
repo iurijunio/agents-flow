@@ -4,6 +4,7 @@ import pytest
 
 from agents_flow.render.serialize import (
     escape_basic,
+    html_comment,
     quoted,
     toml_field,
     toml_multiline_field,
@@ -54,6 +55,18 @@ def test_yaml_field_writes_list_of_mappings():
 def test_yaml_frontmatter_starts_with_fence_then_comment():
     text = yaml_frontmatter("Generated.", {"name": "a", "description": 'Say "hi"\nnow'})
     assert text == '---\n# Generated.\nname: "a"\ndescription: "Say \\"hi\\"\\nnow"\n---\n'
+
+
+def test_yaml_frontmatter_without_comment():
+    assert yaml_frontmatter(None, {"name": "a"}) == '---\nname: "a"\n---\n'
+
+
+def test_html_comment_wraps_one_line_without_double_dash():
+    assert html_comment("Generated.") == "<!-- Generated. -->"
+    with pytest.raises(ValueError, match="--"):
+        html_comment("a -- b")
+    with pytest.raises(ValueError, match="one line"):
+        html_comment("two\nlines")
 
 
 def test_comment_must_be_one_line():

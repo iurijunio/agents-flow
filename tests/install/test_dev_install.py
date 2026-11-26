@@ -68,6 +68,10 @@ def test_dev_install_writes_every_tool_config(target: Path):
         "opencode.json",
         ".opencode/plugins/agents-flow/index.ts",
         ".claude/agents/finder.md",
+        ".claude/skills/clarify/SKILL.md",
+        ".agents/skills/clarify/references/rounds.md",
+        "AGENTS.md",
+        "CLAUDE.md",
     ):
         assert (target / relative).is_file(), relative
     assert (target / ".gitignore").read_text(encoding="utf-8") == f"{STATE_LINE}\n"
@@ -102,6 +106,17 @@ def test_second_dev_install_changes_nothing(target: Path, kit: Path):
     )
     after = {path: path.read_bytes() for path in target.rglob("*") if path.is_file()}
     assert after == before
+
+
+def test_dev_install_keeps_existing_instructions(tmp_path: Path, kit: Path, capsys):
+    folder = tmp_path / "own"
+    folder.mkdir()
+    (folder / "CLAUDE.md").write_text("mine\n", encoding="utf-8")
+    assert main(["--kit", str(kit), "--target", str(folder), "--dev-install"]) == 0
+    assert (folder / "CLAUDE.md").read_text(encoding="utf-8") == "mine\n"
+    assert not (folder / "AGENTS.md").exists()
+    out = capsys.readouterr().out
+    assert out.startswith("Skipped AGENTS.md and CLAUDE.md: the target already has CLAUDE.md\n")
 
 
 def test_gitignore_line_is_appended_once(tmp_path: Path):

@@ -123,3 +123,9 @@ def test_allow_is_silent_and_pre_compact_injects_plain_text(payload):
     event = parse(data)
     assert render(event, Decision.allow(), data).stdout == ""
     assert render(event, Decision.inject("keep the ledger"), data).stdout == "keep the ledger"
+
+
+def test_skill_call_names_the_skill():
+    base = {"session_id": "s", "cwd": "/p", "hook_event_name": "PreToolUse"}
+    call = parse(base | {"tool_name": "Skill", "tool_input": {"skill": "autonomous"}}).call
+    assert (call.kind, call.skill) == (ToolKind.SKILL, "autonomous")
