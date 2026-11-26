@@ -1,0 +1,1 @@
+{"format":1,"hook":"tool.before","sessionID":"ses_1","directory":"/workspace","agent":"build","tool":"read","input":{"filePath":"/workspace/.env"}}

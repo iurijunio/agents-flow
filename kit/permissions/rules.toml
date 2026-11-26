@@ -1,0 +1,92 @@
+# Native permission rules for the decision gate (D2). Neutral source; the installer renders it
+# into each tool's config. Format: "Permission rules format" in docs/design.md.
+format_version = 1
+
+[[rule]]
+category = "push"
+effect = "ask"
+reason = "Push needs the user's decision."
+commands = ["git push"]
+
+[[rule]]
+category = "branch"
+effect = "ask"
+reason = "A branch change or a history rewrite needs the user's decision."
+commands = [
+  "git checkout", "git switch",
+  "git branch -d", "git branch -D", "git branch -m", "git branch -M",
+  "git reset --hard", "git rebase",
+]
+
+[[rule]]
+category = "dependency"
+effect = "ask"
+reason = "A dependency change needs the user's decision."
+commands = [
+  "npm install", "npm i", "npm add", "npm uninstall", "npm remove",
+  "pnpm install", "pnpm i", "pnpm add", "pnpm remove",
+  "yarn install", "yarn add", "yarn remove",
+  "bun install", "bun add", "bun remove",
+  "pip install", "pip uninstall", "pip3 install", "pip3 uninstall",
+  "python -m pip install", "python -m pip uninstall",
+  "python3 -m pip install", "python3 -m pip uninstall",
+  "py -m pip install", "py -m pip uninstall",
+  "uv add", "uv remove", "uv pip install", "uv pip uninstall",
+  "poetry add", "poetry remove", "poetry install",
+  "cargo add", "cargo remove", "cargo install",
+  "go get", "go install",
+  "gem install", "gem uninstall",
+  "bundle add", "bundle remove", "bundle install",
+  "composer require", "composer remove", "composer install",
+  "dotnet add", "dotnet remove",
+  "pipenv install", "pipenv uninstall", "conda install", "conda remove",
+  "apt install", "apt remove", "apt-get install", "apt-get remove", "brew install", "brew uninstall",
+  "npm update", "pnpm update", "yarn upgrade", "bun update", "poetry update", "pipenv update",
+  "uv lock --upgrade", "cargo update", "bundle update", "composer update", "conda update",
+]
+
+[[rule]]
+category = "delete"
+effect = "ask"
+reason = "A file or folder delete needs the user's decision."
+commands = [
+  "rm", "rmdir", "unlink", "del", "erase", "shred", "rd", "ri", "Remove-Item", "git rm", "git clean",
+]
+
+[[rule]]
+category = "migration"
+effect = "ask"
+reason = "A migration needs the user's decision."
+commands = [
+  "alembic upgrade", "alembic downgrade", "alembic revision",
+  "python manage.py migrate", "python manage.py makemigrations",
+  "python3 manage.py migrate", "python3 manage.py makemigrations",
+  "npx prisma migrate", "pnpm prisma migrate", "bunx prisma migrate", "prisma migrate",
+  "rails db:migrate", "bin/rails db:migrate",
+  "dotnet ef migrations", "dotnet ef database",
+  "npx prisma db push", "pnpm prisma db push", "bunx prisma db push", "prisma db push",
+]
+
+[[rule]]
+category = "migration"
+effect = "ask"
+reason = "A migration or schema change needs the user's decision."
+claude_paths = [
+  "**/migrations/**", "**/migration/**", "**/migrate/**", "**/schema.prisma", "**/db/schema.rb",
+]
+opencode_paths = [
+  "migrations/*", "*/migrations/*", "migration/*", "*/migration/*", "migrate/*", "*/migrate/*",
+  "schema.prisma", "*/schema.prisma", "db/schema.rb", "*/db/schema.rb",
+]
+
+# Deny rules stay last: OpenCode applies the last matching rule.
+[[rule]]
+category = "push"
+effect = "deny"
+reason = "Force push is blocked. Ask the user to push."
+shell_globs = [
+  "git push *--force*", "git push *--mirror*", "git push -f*", "git push * -f*", "git push * +*",
+]
+codex_prefixes = [
+  ["git", "push", ["--force", "-f", "--force-with-lease", "--force-if-includes", "--mirror"]],
+]

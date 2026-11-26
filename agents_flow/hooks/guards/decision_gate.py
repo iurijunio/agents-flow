@@ -1,0 +1,83 @@
+"""Decision gate (D2): push, package install, delete, migration or contract edit needs the user.
+
+The call asks the user where the tool can; elsewhere it degrades to a block. The text tells the
+agent to return DECISION_NEEDED. Shell cases come from `d2_commands`. Edits (including Codex
+`apply_patch`) ask for a delete, a file under a migration folder, or a `contract_paths` match.
+Sole exception: deleting a finished work file, one whose file name is a whole word in the
+history file (a history line ends with it, for example `stage-2-hooks-installer.md`; D3).
+"""
+
+import re
+from fnmatch import fnmatch
+
+from agents_flow.hooks.events import Decision, EventKind, HookEvent, ToolCall, ToolKind
+from agents_flow.hooks.guards.d2_commands import DELETE, findings
+from agents_flow.hooks.handlers import HookContext
+from agents_flow.hooks.project_paths import parts, relative
+
+WORK_FOLDER = "docs/work/"
+HISTORY_FILE = "docs/history.md"
+MIGRATION_FOLDERS = frozenset({"migrations", "migration", "migrate"})
+TEXT = "DECISION_NEEDED: {what}. Return DECISION_NEEDED to the user; do not work around this check."
+
+
+def finished_work_file(path: str, context: HookContext, event: HookEvent) -> bool:
+    """True for a work file whose name is already in the history file."""
+    rel = relative(path, event.cwd, context.root)
+    if not (rel.startswith(WORK_FOLDER) and rel.endswith(".md")):
+        return False
+    history = context.root / HISTORY_FILE
+    name = rel.removeprefix(WORK_FOLDER)
+    if "/" in name or not history.is_file():
+        return False
+    pattern = rf"(?<![\w./-]){re.escape(name)}(?![\w-])|{re.escape(rel)}"
+    return re.search(pattern, history.read_text(encoding="utf-8")) is not None
+
+
+def deletion_allowed(paths: tuple[str, ...], context: HookContext, event: HookEvent) -> bool:
+    return bool(paths) and all(finished_work_file(path, context, event) for path in paths)
+
+
+def shell_reason(call: ToolCall, context: HookContext, event: HookEvent) -> str:
+    """What in the command needs the user, or '' when nothing does."""
+    for found in findings(call.command):
+        if not (found.what == DELETE and deletion_allowed(found.targets, context, event)):
+            return found.what
+    return ""
+
+
+def is_contract(rel: str, context: HookContext) -> bool:
+    """True when the path matches a `contract_paths` pattern (glob, or a folder ending in '/')."""
+    patterns = context.config.contract_paths
+    return any(rel.startswith(p) if p.endswith("/") else fnmatch(rel, p) for p in patterns)
+
+
+def is_migration(rel: str) -> bool:
+    """True for a file inside a migration folder (`migrations/`, `db/migrate/`, ...)."""
+    return bool(set(parts(rel)[:-1]) & MIGRATION_FOLDERS)
+
+
+def edit_reason(call: ToolCall, context: HookContext, event: HookEvent) -> str:
+    """What in the edit needs the user, or '' when nothing does."""
+    if call.deleted and not deletion_allowed(call.deleted, context, event):
+        return "file delete"
+    paths = [relative(path, event.cwd, context.root) for path in call.paths]
+    if any(is_migration(rel) for rel in paths):
+        return "migration"
+    if any(is_contract(rel, context) for rel in paths):
+        return "contract change"
+    return ""
+
+
+def gate_decisions(event: HookEvent, context: HookContext) -> Decision:
+    """PreToolUse handler: ask the user for D2 commands and edits."""
+    call = event.call
+    if event.kind is not EventKind.PRE_TOOL or call is None:
+        return Decision.allow()
+    if call.kind is ToolKind.SHELL:
+        reason = shell_reason(call, context, event)
+    elif call.kind is ToolKind.EDIT:
+        reason = edit_reason(call, context, event)
+    else:
+        reason = ""
+    return Decision.ask(TEXT.format(what=reason)) if reason else Decision.allow()

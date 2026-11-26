@@ -1,0 +1,1 @@
+{"format":1,"hook":"tool.after","sessionID":"ses_1","directory":"/workspace","agent":"build","tool":"subagent","input":{"prompt":"Goal: find X","subagent_type":"scout"},"status":"completed","output":"STATUS: done"}

@@ -1,0 +1,20 @@
+from agents_flow.config.paths import config_path, find_project_root, state_folder
+
+
+def test_root_is_the_nearest_marked_folder(tmp_path):
+    (tmp_path / ".git").mkdir()
+    nested = tmp_path / "a" / "b"
+    nested.mkdir(parents=True)
+    assert find_project_root(nested) == tmp_path.resolve()
+
+
+def test_agents_flow_folder_wins_over_an_outer_git(tmp_path):
+    (tmp_path / ".git").mkdir()
+    inner = tmp_path / "inner"
+    (inner / ".agents-flow").mkdir(parents=True)
+    assert find_project_root(inner) == inner.resolve()
+
+
+def test_paths_inside_the_data_folder(tmp_path):
+    assert config_path(tmp_path) == tmp_path / ".agents-flow" / "config.toml"
+    assert state_folder(tmp_path) == tmp_path / ".agents-flow" / "state"

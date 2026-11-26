@@ -23,7 +23,7 @@ it is copied into an unknown repository.
 7. All repository text in English. Only the conversation with the user is in Portuguese.
 
 ## Where things live
-- `docs/design.md`: approved design (decisions D1–D5, agent team, communication contract, neutral
+- `docs/design.md`: approved design (decisions D1–D6, agent team, communication contract, neutral
   definition format, layout, roadmap, sources). Read it before you change `kit/` or `agents_flow/`.
 - `docs/work/<id>-<slug>.md`: the active stage, in the D3 format. Read it first in a new session.
   Only active work lives here.
