@@ -15,6 +15,14 @@ ship `kit/AGENTS.md` (the file target projects read).
   The ledger in the work file lets the flow resume after compaction or a new session.
 - Session size: a hook measures the conversation size. Over the limit, it blocks and requires a
   handoff: the agent updates the work file ledger and tells the user to open a new session.
+- No `worker` agent. The main agent does 1–2 line edits on files it already has open; all other
+  edits go to `implementer`.
+- Session size limit: 250K tokens, or the model context window if smaller.
+- Per-project config: optional `.agents-flow/config.toml` in the target project. Tables
+  `[tiers.claude]`, `[tiers.codex]`, `[tiers.opencode]` map `fast|default|strong` to a model id
+  (OpenCode accepts `provider/model#variant`). It also holds the session size limit. Missing file
+  or key means the default mapping. The installer creates it only after the user accepts; the
+  renderer reads it. Format lives in one module (dataclass + read/write + format version).
 - `.gitattributes` fixes line endings to LF, so copied kit files do not show false diffs.
 
 ## Known gaps this stage closes
@@ -22,12 +30,7 @@ ship `kit/AGENTS.md` (the file target projects read).
 - `kit/partials/delegation-brief.md` has no consumer yet; `kit/AGENTS.md` will include it.
 
 ## Open questions
-- [NEEDS DECISION: add a `worker` agent (tier `fast`, access `edit`) for mechanical changes
-  (texts, rename, move, format, config values, pinpoint fixes, approved cleanup)? Rule: logic goes
-  to `implementer`; a 1–2 line edit on a file the main agent already has open stays in the main
-  agent.]
-- [NEEDS DECISION: session size limit value and how each tool exposes the size to a hook.]
-- [NEEDS DECISION: per-project tier override file name and format.]
+None.
 
 ## Spec
 [NEEDS DECISION: Gherkin acceptance scenarios for each hook and the installer, after the open
