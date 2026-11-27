@@ -1,14 +1,15 @@
 """Edit check: a work file in `docs/work/` must keep its format.
 
 Rejected once for each set of faults, with every fault listed; a valid file passes with no text.
-The format rules live in `agents_flow/hooks/context/work_format.py`.
+The format rules live in `agents_flow/formats/work_format.py`.
 """
 
 from pathlib import Path
 
+from agents_flow.config.paths import is_work_file
+from agents_flow.formats.work_file import read_work_lines
+from agents_flow.formats.work_format import work_file_faults
 from agents_flow.hooks.checks.reject_once import reject_once_per_situation
-from agents_flow.hooks.context.work_file import is_work_file, read_work_lines
-from agents_flow.hooks.context.work_format import work_file_faults
 from agents_flow.hooks.events import Decision, EventKind, HookEvent, ToolKind
 from agents_flow.hooks.handlers import HookContext
 from agents_flow.hooks.project_paths import absolute, relative

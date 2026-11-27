@@ -7,7 +7,8 @@ of its work file (or `none`).
 import re
 from dataclasses import dataclass, replace
 
-from agents_flow.hooks.context.work_file import HEADING, ITEM, WORK_FOLDER, section_bounds
+from agents_flow.config.paths import WORK_FOLDER
+from agents_flow.formats.work_file import HEADING, ITEM, section_bounds
 from agents_flow.skill_scripts.common.errors import UsageError
 
 SECTIONS = ("Problem", "Users", "Goals", "Non-goals", "Constraints", "Features")

@@ -2,7 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from agents_flow.definitions.model import PathRule, SkillDefinition
+from agents_flow.definitions.model import SkillDefinition
+from agents_flow.formats.path_rule import PathRule
 from agents_flow.render.targets import RENDERERS, render_all, render_rules, render_skills
 
 

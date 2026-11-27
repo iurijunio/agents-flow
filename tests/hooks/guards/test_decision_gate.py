@@ -7,7 +7,7 @@ from agents_flow.hooks.events import Action, EventKind, ToolCall, ToolKind
 from agents_flow.hooks.guards import HANDLERS as GUARD_HANDLERS
 from agents_flow.hooks.guards.decision_gate import gate_decisions
 from agents_flow.hooks.runner import run
-from tests.hooks.context.work_text import WORK, write_work
+from tests.formats.work_text import WORK, write_work
 from tests.hooks.hook_context import make_context, make_event
 
 
@@ -161,3 +161,58 @@ def test_autonomous_run_allows_other_commands(tmp_path):
 def test_interactive_work_file_still_asks(tmp_path):
     write_work(tmp_path)
     assert gate_decisions(shell(tmp_path, "git push"), make_context(tmp_path)).action is Action.ASK
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "echo x > db/migrations/0002.sql",
+        "Set-Content -LiteralPath 'db/migrations/0002.sql' -Value 'x'",
+        "cat a.sql | tee db/migrations/0002.sql",
+        'bash -c "sed -i s/a/b/ db/migrations/0001.sql"',
+        "Copy-Item new.sql -Destination db/migrations",
+    ],
+)
+def test_shell_write_into_a_migration_asks(tmp_path, command):
+    decision = gate_decisions(shell(tmp_path, command), make_context(tmp_path))
+    assert decision.action is Action.ASK
+    assert decision.text.startswith("DECISION_NEEDED: migration.")
+
+
+@pytest.mark.parametrize("command", ["cp tmp.json api/schema.json", "cp tmp.json api/", "mv x.proto proto/"])
+def test_shell_copy_into_a_contract_asks(tmp_path, command):
+    context = make_context(tmp_path, Config(contract_paths=("api/", "proto/*.proto")))
+    decision = gate_decisions(shell(tmp_path, command), context)
+    assert decision.text.startswith("DECISION_NEEDED: contract change.")
+
+
+@pytest.mark.parametrize(
+    "command", ["echo x > notes.txt", "make > /dev/null 2>&1", "dir *> $null", "cp a.sql b.sql"]
+)
+def test_ordinary_shell_writes_pass(tmp_path, command):
+    assert gate_decisions(shell(tmp_path, command), make_context(tmp_path)).action is Action.ALLOW
+
+
+def test_autonomous_shell_migration_write_is_denied(tmp_path):
+    autonomous_work(tmp_path)
+    decision = gate_decisions(shell(tmp_path, "echo x > db/migrations/0002.sql"), make_context(tmp_path))
+    assert decision.action is Action.BLOCK
+    assert "park this task: migration" in decision.text
+
+
+COMMAND = "Set-Content -LiteralPath 'db/migrations/0002.sql' -Value 'x'"
+PAYLOADS = {
+    "claude": {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": COMMAND}},
+    "codex": {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": COMMAND}},
+    "opencode": {"format": 1, "hook": "tool.before", "agent": "build", "tool": "bash"},
+}
+
+
+@pytest.mark.parametrize("tool", sorted(PAYLOADS))
+def test_shell_migration_write_through_each_adapter(tmp_path, tool):
+    (tmp_path / ".git").mkdir()
+    payload = PAYLOADS[tool] | {"session_id": "s1", "cwd": str(tmp_path)}
+    if tool == "opencode":
+        payload |= {"sessionID": "s1", "directory": str(tmp_path), "input": {"command": COMMAND}}
+    output = run(tool, json.dumps(payload).encode("utf-8"), GUARD_HANDLERS)
+    assert "DECISION_NEEDED: migration." in output.stdout

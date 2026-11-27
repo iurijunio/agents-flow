@@ -13,6 +13,7 @@ import base64
 import shutil
 from pathlib import Path, PurePosixPath
 
+from agents_flow.formats.basic_strings import quoted
 from agents_flow.hooks.adapters.codex import SUPPORTED
 from agents_flow.hooks.adapters.command_hooks import EVENT_NAMES
 from agents_flow.install.tool_config.codex_config import config_file
@@ -26,7 +27,7 @@ from agents_flow.install.tool_config.json_files import (
 from agents_flow.install.vendor import ENTRY_SCRIPT
 from agents_flow.permissions.rules import RULES_SOURCE, CodexWord, Effect, PermissionRule, PermissionSet
 from agents_flow.render.rendered import RenderedFile
-from agents_flow.render.serialize import quoted, toml_comment
+from agents_flow.render.serialize import toml_comment
 
 RULES_FILE = PurePosixPath(".codex/rules/agents-flow.rules")
 HOOKS_FILE = PurePosixPath(".codex/hooks.json")

@@ -44,7 +44,7 @@ def test_files_write_rules_and_hooks(tmp_path):
     assert data["description"] == "mine"
     assert set(data["hooks"]) == set(EVENTS)
     assert {"SubagentStart", "PostModelRequest", "PreToolUse"} <= set(EVENTS)
-    script = (tmp_path.resolve() / ".agents-flow/hooks/run.py").as_posix()
+    script = (tmp_path.resolve() / ".agents-flow/runtime/run.py").as_posix()
     [hook] = data["hooks"]["PreToolUse"][0]["hooks"]
     assert hook["command"].endswith(f'" "{script}" codex')
     assert hook["commandWindows"].startswith("powershell.exe -NoProfile -NonInteractive -EncodedCommand ")

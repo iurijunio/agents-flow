@@ -3,8 +3,9 @@
 import re
 from pathlib import Path
 
-from agents_flow.definitions.rules import check_description, check_keys, check_partials
+from agents_flow.definitions.rules import check_description, check_partials
 from agents_flow.definitions.script_commands import check_scripts, check_status
+from agents_flow.formats.field_checks import check_keys
 
 SKILL_NAME_PATTERN = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 MAX_SKILL_NAME_LENGTH = 64

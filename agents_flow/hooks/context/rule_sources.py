@@ -1,7 +1,7 @@
 """What the path rules hook can inject: the vendored path rules and the constitution articles.
 
 Path rules live in `.agents-flow/rules/<name>.md`, copied unchanged from `kit/rules/` by the
-renderer and parsed with the kit's own rule parser (`definitions/path_rule_loader.py`). A file that
+renderer and parsed with the kit's own rule parser (`formats/path_rule.py`). A file that
 cannot be read or breaks the format is logged and skipped. Constitution articles come from
 `docs/constitution.md`; only articles with paths are injected, since an article without paths
 covers every file.
@@ -11,11 +11,11 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from agents_flow.config.paths import path_rules_folder
-from agents_flow.definitions.model import DefinitionError
-from agents_flow.definitions.path_rule_loader import parse_path_rule
-from agents_flow.hooks.context.constitution_format import CONSTITUTION_FILE, is_removed, parse_articles
-from agents_flow.hooks.path_globs import matches
+from agents_flow.config.paths import CONSTITUTION_DOC, path_rules_folder
+from agents_flow.formats.constitution_format import is_removed, parse_articles
+from agents_flow.formats.definition_error import DefinitionError
+from agents_flow.formats.path_globs import matches
+from agents_flow.formats.path_rule import parse_path_rule
 
 LOGGER = logging.getLogger(__name__)
 RULE_SUFFIX = ".md"
@@ -68,7 +68,7 @@ def rule_snippets(root: Path) -> list[Snippet]:
 
 def article_snippets(root: Path) -> list[Snippet]:
     """Every constitution article with paths that is not removed, in file order."""
-    path = root / CONSTITUTION_FILE
+    path = root / CONSTITUTION_DOC
     text = read_text(path) if path.is_file() else None
     if text is None:
         return []

@@ -2,7 +2,7 @@
 
 import re
 
-from agents_flow.hooks.context.work_file import ITEM, goal, open_tasks, parked_tasks
+from agents_flow.formats.work_file import ITEM, goal, open_tasks, parked_tasks
 from agents_flow.skill_scripts.common.errors import UsageError
 
 NAME_PART = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")

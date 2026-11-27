@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from agents_flow.definitions.model import DefinitionError
-from agents_flow.definitions.path_rule_loader import RULES_FOLDER, load_path_rules, parse_path_rule
+from agents_flow.definitions.path_rule_loader import RULES_FOLDER, load_path_rules
+from agents_flow.formats.definition_error import DefinitionError
 
 
 def write_rule(kit: Path, stem: str, text: str) -> Path:
@@ -38,8 +38,3 @@ def test_every_bad_rule_is_reported(tmp_path: Path):
 
 def test_kit_without_rules_folder_has_no_rules(tmp_path: Path):
     assert load_path_rules(tmp_path) == ()
-
-
-def test_parse_path_rule_needs_no_file():
-    rule = parse_path_rule('+++\nname = "tests"\npaths = ["tests/**"]\n+++\nMirror.\n', "tests", Path("x.md"))
-    assert (rule.name, rule.paths, rule.body) == ("tests", ("tests/**",), "Mirror.\n")

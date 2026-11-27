@@ -2,7 +2,7 @@ from pathlib import Path
 
 from agents_flow.hooks.checks.work_file_check import check_work_file
 from agents_flow.hooks.events import Action, ToolCall, ToolKind
-from tests.hooks.context.work_text import D3_WORK, write_work
+from tests.formats.work_text import D3_WORK, write_work
 from tests.hooks.hook_context import make_context, post_tool
 
 BROKEN = D3_WORK.replace("  Scenario: Works\n", "").replace("- [x] T1", "- [?] T1")

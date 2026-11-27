@@ -1,7 +1,7 @@
 """Contract rules for path rule frontmatter (`kit/rules/<name>.md`). Issues read "key: message"."""
 
-from agents_flow.definitions.rules import check_keys, check_name
-from agents_flow.hooks.path_globs import is_valid_glob
+from agents_flow.formats.field_checks import check_keys, check_name
+from agents_flow.formats.path_globs import is_valid_glob
 
 RULE_KEYS = ("name", "paths")
 MAX_BODY_LINES = 40

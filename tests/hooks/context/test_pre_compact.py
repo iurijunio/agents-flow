@@ -6,7 +6,7 @@ import pytest
 from agents_flow.hooks.context import pre_compact
 from agents_flow.hooks.context.pre_compact import record_snapshot, snapshot_entry, task_title
 from agents_flow.hooks.events import Action, EventKind
-from tests.hooks.context.work_text import write_work
+from tests.formats.work_text import write_work
 from tests.hooks.hook_context import make_context, make_event
 
 DAY = datetime.date(2026, 1, 2)

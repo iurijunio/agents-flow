@@ -2,7 +2,7 @@ from pathlib import Path
 
 from agents_flow.hooks.context.session_start import RESUME_AUTONOMOUS, inject_work_state, without_timestamps
 from agents_flow.hooks.events import Action, EventKind
-from tests.hooks.context.work_text import D3_WORK, write_work
+from tests.formats.work_text import D3_WORK, write_work
 from tests.hooks.hook_context import make_context, make_event
 
 

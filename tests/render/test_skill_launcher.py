@@ -20,7 +20,7 @@ def test_launcher_path_and_notice():
 
 def test_launcher_runs_the_vendored_module_with_args_and_root(tmp_path: Path):
     project = tmp_path / "project"
-    package = project / ".agents-flow/hooks/agents_flow/skill_scripts"
+    package = project / ".agents-flow/runtime/agents_flow/skill_scripts"
     package.mkdir(parents=True)
     (package.parent / "__init__.py").write_text("", encoding="utf-8")
     (package / "__init__.py").write_text("", encoding="utf-8")

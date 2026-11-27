@@ -2,9 +2,10 @@
 
 from pathlib import Path
 
-from agents_flow.definitions.frontmatter import RawDefinition, parse_document
-from agents_flow.definitions.model import Access, AgentDefinition, DefinitionError, Tier
+from agents_flow.definitions.model import Access, AgentDefinition, Tier
 from agents_flow.definitions.rules import partial_path, validate_fields
+from agents_flow.formats.definition_error import DefinitionError
+from agents_flow.formats.frontmatter import RawDefinition, parse_document
 
 AGENTS_FOLDER = "agents"
 PARTIALS_FOLDER = "partials"

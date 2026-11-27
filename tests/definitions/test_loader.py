@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 
 from agents_flow.definitions.loader import compose_body, load_definition, load_kit
-from agents_flow.definitions.model import Access, DefinitionError, Tier
+from agents_flow.definitions.model import Access, Tier
+from agents_flow.formats.definition_error import DefinitionError
 from tests.conftest import frontmatter_text
 
 VALID = {

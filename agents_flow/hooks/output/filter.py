@@ -15,7 +15,9 @@ from agents_flow.hooks.handlers import HookContext
 from agents_flow.hooks.output.rules import (
     KEPT_LINE_CAP,
     LOG_FOLDER,
+    READ_LINE_CAP,
     SUMMARY_LINE_COUNT,
+    is_file_read,
     is_important,
     is_search_command,
 )
@@ -55,13 +57,18 @@ def compact(lines: list[str], log_path: Path) -> str:
     return "\n".join([header, *kept, "[agents-flow] Last lines:", *summary])
 
 
+def line_cap(command: str, context: HookContext) -> int:
+    """Lines a command may print unfiltered: READ_LINE_CAP for a file read, else the config cap."""
+    return READ_LINE_CAP if is_file_read(command) else context.config.filter_line_cap
+
+
 def filter_output(event: HookEvent, context: HookContext) -> Decision:
-    """Replace shell output over `Config.filter_line_cap` lines with its compact form."""
+    """Replace shell output over its line cap with its compact form."""
     call = event.call
     if call is None or call.kind is not ToolKind.SHELL or is_search_command(call.command):
         return Decision.allow()
     lines = call.output.splitlines()
-    if len(lines) <= context.config.filter_line_cap:
+    if len(lines) <= line_cap(call.command, context):
         return Decision.allow()
     try:
         log_path = write_log(context.root, event.session_id, call.output)

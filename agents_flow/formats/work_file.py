@@ -1,14 +1,12 @@
-"""Read and extend the active work file (`docs/work/<id>-<slug>.md`).
+"""Read and extend a work file (`docs/work/<id>-<slug>.md`; its folder is in `config/paths.py`).
 
 This module holds the markers of the work file; `work_format.py` holds the rules that use them.
 Sections are `## <Title>` headings. An item goes on over the indented lines below it.
 """
 
 import logging
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
-WORK_FOLDER = Path("docs") / "work"
-WORK_SUFFIX = ".md"
 HEADING = "## "
 ITEM = "- "
 OPEN_TASK = "- [ ] "
@@ -24,17 +22,6 @@ GOAL = "Goal"
 TASKS = "Tasks"
 LEDGER = "Ledger"
 LOGGER = logging.getLogger(__name__)
-
-
-def active_work_files(root: Path) -> list[Path]:
-    """Work files of the project, sorted by name."""
-    return sorted((root / WORK_FOLDER).glob("*" + WORK_SUFFIX))
-
-
-def is_work_file(rel: str) -> bool:
-    """True for a project-relative `docs/work/<name>.md` path."""
-    path = PurePosixPath(rel)
-    return path.parent == PurePosixPath(WORK_FOLDER.as_posix()) and path.suffix == WORK_SUFFIX
 
 
 def read_work_lines(path: Path) -> list[str] | None:

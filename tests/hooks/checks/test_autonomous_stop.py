@@ -5,7 +5,7 @@ from agents_flow.hooks.checks.autonomous_stop import check_autonomous_stop
 from agents_flow.hooks.events import Action, Decision, EventKind
 from agents_flow.hooks.handlers import HookContext
 from agents_flow.hooks.state import AUTONOMOUS_REQUESTED_KEY, TOKENS_USED_KEY
-from tests.hooks.context.work_text import D3_WORK, WORK, write_work
+from tests.formats.work_text import D3_WORK, WORK, write_work
 from tests.hooks.hook_context import make_context, make_event
 
 LIMIT = 1000

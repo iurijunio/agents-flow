@@ -6,9 +6,9 @@ Dates and times are removed, so the injected text stays the same while the work 
 import re
 from pathlib import Path
 
-from agents_flow.hooks.context.work_file import (
+from agents_flow.config.paths import active_work_files
+from agents_flow.formats.work_file import (
     AUTONOMOUS_SKILL,
-    active_work_files,
     goal,
     is_autonomous,
     last_ledger_entry,

@@ -1,9 +1,9 @@
 from pathlib import Path, PurePosixPath
 
+from agents_flow.config.paths import RULES_COPY
 from agents_flow.install.dev_install import package_folder
 from agents_flow.install.vendor import (
     ENTRY_SCRIPT,
-    RULES_COPY,
     imported_modules,
     module_file,
     vendor_files,
@@ -44,14 +44,14 @@ def test_with_packages_adds_parent_inits():
 
 def test_vendored_modules_follow_imports_out_of_the_root_packages():
     names = relative_names(vendored_modules(SOURCE))
-    assert {"hooks/runner.py", "config/store.py", "permissions/rules.py", "render/serialize.py"} <= names
+    assert {"hooks/runner.py", "config/store.py", "permissions/rules.py", "formats/basic_strings.py"} <= names
     assert "cli.py" not in names
     assert "skill_scripts/work.py" in names
-    assert not any(name.startswith(("install/", "render/targets")) for name in names)
+    assert not any(name.startswith(("install/", "render/", "definitions/")) for name in names)
 
 
 def test_vendor_files_add_the_entry_script_and_rules():
     files = {file.path: file.content for file in vendor_files(SOURCE, RULES_FIXTURE)}
     assert "from agents_flow.hooks.runner import main" in files[ENTRY_SCRIPT]
     assert files[RULES_COPY] == RULES_FIXTURE.read_text(encoding="utf-8")
-    assert PurePosixPath(".agents-flow/hooks/agents_flow/hooks/runner.py") in files
+    assert PurePosixPath(".agents-flow/runtime/agents_flow/hooks/runner.py") in files

@@ -1,4 +1,4 @@
-from agents_flow.hooks.context.constitution_format import Article, is_removed, parse_articles
+from agents_flow.formats.constitution_format import Article, is_removed, parse_articles
 
 TEXT = """# Constitution
 - **C1** Python 3.13 only — check: pyproject.toml

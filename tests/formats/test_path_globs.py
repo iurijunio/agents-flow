@@ -1,6 +1,6 @@
 import pytest
 
-from agents_flow.hooks.path_globs import is_valid_glob, matches, split_globs
+from agents_flow.formats.path_globs import is_valid_glob, matches, split_globs
 
 
 @pytest.mark.parametrize(

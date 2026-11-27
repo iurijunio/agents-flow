@@ -1,6 +1,6 @@
 import pytest
 
-from agents_flow.definitions.path_rule_fields import MAX_BODY_LINES, check_body, check_paths, validate_rule
+from agents_flow.formats.path_rule_fields import MAX_BODY_LINES, check_body, check_paths, validate_rule
 
 
 @pytest.mark.parametrize("glob", ["docs/work/**", "**/*.sql", "src/{a,b}/*.py", "Makefile"])

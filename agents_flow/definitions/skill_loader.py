@@ -3,10 +3,11 @@
 from pathlib import Path, PurePosixPath
 
 from agents_flow.definitions.loader import PARTIALS_FOLDER, compose_body, read_raw, read_text, read_unchanged
-from agents_flow.definitions.model import DefinitionError, SkillDefinition, SkillFile
+from agents_flow.definitions.model import SkillDefinition, SkillFile
 from agents_flow.definitions.rules import partial_path
 from agents_flow.definitions.script_commands import SCRIPTS_FOLDER
 from agents_flow.definitions.skill_rules import validate_skill_fields
+from agents_flow.formats.definition_error import DefinitionError
 
 SKILLS_FOLDER = "skills"
 SKILL_FILE = "SKILL.md"

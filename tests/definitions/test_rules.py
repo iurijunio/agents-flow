@@ -4,12 +4,9 @@ import pytest
 
 from agents_flow.definitions.model import Tier
 from agents_flow.definitions.rules import (
-    AGENT_KEYS,
     MAX_DESCRIPTION_LENGTH,
     check_choice,
     check_description,
-    check_keys,
-    check_name,
     check_partials,
     validate_fields,
 )
@@ -21,22 +18,6 @@ def valid_fields() -> dict[str, object]:
 
 def test_valid_fields_have_no_issues(tmp_path: Path):
     assert validate_fields(valid_fields(), "agent", tmp_path) == []
-
-
-def test_missing_and_unknown_keys_are_reported():
-    fields = valid_fields()
-    del fields["tier"]
-    fields["model"] = "x"
-    assert check_keys(fields, AGENT_KEYS) == ["tier: required key is missing", "model: unknown key"]
-
-
-@pytest.mark.parametrize("value", ["Agent", "a_b", "", "a" * 65, 7])
-def test_bad_names_are_rejected(value: object):
-    assert check_name(value, "agent")[0].startswith("name: must be")
-
-
-def test_name_must_equal_stem():
-    assert "file stem 'other'" in check_name("agent", "other")[0]
 
 
 def test_description_limits():

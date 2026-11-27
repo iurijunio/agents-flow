@@ -52,5 +52,5 @@ def test_files_keep_other_keys_and_fill_the_shim(tmp_path):
     assert data["permissions"][0] == OUTSIDE
     assert plugin.path == PLUGIN
     assert 'const PYTHON: string[] = ["py", "-3"]' in plugin.content
-    assert 'const ENTRY_SCRIPT = ".agents-flow/hooks/run.py"' in plugin.content
+    assert 'const ENTRY_SCRIPT = ".agents-flow/runtime/run.py"' in plugin.content
     assert "{{" not in plugin.content

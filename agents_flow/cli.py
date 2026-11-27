@@ -5,9 +5,9 @@ import sys
 from pathlib import Path
 
 from agents_flow.definitions.loader import load_kit
-from agents_flow.definitions.model import DefinitionError
 from agents_flow.definitions.path_rule_loader import load_path_rules
 from agents_flow.definitions.skill_loader import load_skills
+from agents_flow.formats.definition_error import DefinitionError
 from agents_flow.install.dev_install import DevInstall, default_python, dev_install_files, is_inside_source
 from agents_flow.install.instructions import InstructionsError, skip_notice
 from agents_flow.install.tool_config.json_files import ConfigFileError

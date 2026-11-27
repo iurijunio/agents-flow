@@ -7,7 +7,7 @@ from agents_flow.config.model import Config
 from agents_flow.hooks.events import Action, ToolCall, ToolKind
 from agents_flow.hooks.output import filter as output_filter
 from agents_flow.hooks.output.filter import compact, filter_output, important_lines
-from agents_flow.hooks.output.rules import KEPT_LINE_CAP
+from agents_flow.hooks.output.rules import KEPT_LINE_CAP, READ_LINE_CAP
 from tests.hooks.hook_context import make_context, post_tool
 
 NOISE = [f"tests/test_{n}.py ." for n in range(FILTER_LINE_CAP)]
@@ -71,3 +71,15 @@ def test_compact_header_has_the_counts() -> None:
 def test_line_cap_comes_from_the_config(tmp_path: Path) -> None:
     context = make_context(tmp_path, Config(filter_line_cap=FILTER_LINE_CAP + 10))
     assert filter_output(post_tool(tmp_path, shell()), context).action is Action.ALLOW
+
+
+def test_file_read_passes_up_to_the_read_cap(tmp_path: Path) -> None:
+    text = "\n".join(f"line {n}" for n in range(READ_LINE_CAP))
+    call = shell("Get-Content .agents/skills/x/SKILL.md", text)
+    assert filter_output(post_tool(tmp_path, call), make_context(tmp_path)).action is Action.ALLOW
+
+
+def test_file_read_over_the_read_cap_is_filtered(tmp_path: Path) -> None:
+    text = "\n".join(f"line {n}" for n in range(READ_LINE_CAP + 1))
+    call = shell("cat big.md", text)
+    assert filter_output(post_tool(tmp_path, call), make_context(tmp_path)).action is Action.REPLACE_OUTPUT

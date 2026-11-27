@@ -8,16 +8,15 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from agents_flow.hooks.context.work_file import (
+from agents_flow.config.paths import HISTORY_DOC, WORK_FOLDER, active_work_files
+from agents_flow.formats.work_file import (
     DONE_TASK,
-    WORK_FOLDER,
-    active_work_files,
     is_autonomous,
     open_tasks,
     parked_tasks,
     tasks_with,
 )
-from agents_flow.hooks.context.work_format import work_file_faults
+from agents_flow.formats.work_format import work_file_faults
 from agents_flow.hooks.text_lists import short_list
 from agents_flow.skill_scripts import work_lifecycle, work_tasks
 from agents_flow.skill_scripts.common import doc_files
@@ -135,7 +134,7 @@ def close(args: argparse.Namespace, root: Path) -> int:
     lines = doc_files.read_lines(path)
     if faults := work_lifecycle.close_faults(lines):
         return report(faults)
-    history_path = root / doc_files.HISTORY_DOC
+    history_path = root / HISTORY_DOC
     line = work_lifecycle.history_line(lines, today(), path.name, args.summary)
     history = doc_files.read_lines(history_path)
     doc_files.write_lines(root, history_path, work_lifecycle.with_history_line(history, line, path.name))

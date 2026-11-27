@@ -5,11 +5,12 @@ which replace the defaults, so the proposal keeps them), `[format]` and `[lint]`
 to a command line with a `{path}` placeholder).
 """
 
-import json
 import re
 
 from agents_flow.config.model import DEFAULT_TEST_PATTERNS
 from agents_flow.config.paths import CONFIG_FILE, DATA_FOLDER
+from agents_flow.config.test_patterns import to_pattern
+from agents_flow.formats.basic_strings import quoted
 from agents_flow.skill_scripts.repo.facts import Command
 
 CONFIG = f"{DATA_FOLDER}/{CONFIG_FILE}"
@@ -27,18 +28,13 @@ FILE_COMMANDS = {
 }
 
 
-def toml_string(value: str) -> str:
-    """A TOML basic string (JSON string escapes are valid TOML escapes)."""
-    return json.dumps(value, ensure_ascii=False)
-
-
 def test_patterns(commands: list[Command]) -> list[str]:
     """The default patterns plus one for each test command they do not match."""
     extra = []
     for command in commands:
         covered = any(re.search(pattern, command.command) for pattern in (*DEFAULT_TEST_PATTERNS, *extra))
         if command.kind == "test" and not covered:
-            extra.append(r"\b" + re.escape(command.command).replace("\\ ", " ") + r"\b")
+            extra.append(to_pattern(command.command))
     return [*DEFAULT_TEST_PATTERNS, *extra] if extra else []
 
 
@@ -56,8 +52,8 @@ def proposal_lines(commands: list[Command]) -> list[str]:
     """TOML lines of the proposal; empty when nothing was found."""
     lines = []
     if patterns := test_patterns(commands):
-        lines.append("test_patterns = [" + ", ".join(toml_string(item) for item in patterns) + "]")
+        lines.append("test_patterns = [" + ", ".join(quoted(item) for item in patterns) + "]")
     for kind in FILE_COMMANDS:
         if table := file_commands(commands, kind):
-            lines.extend([f"[{kind}]", *(f"{ext} = {toml_string(line)}" for ext, line in table.items())])
+            lines.extend([f"[{kind}]", *(f"{ext} = {quoted(line)}" for ext, line in table.items())])
     return lines

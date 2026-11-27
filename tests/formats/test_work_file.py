@@ -1,29 +1,15 @@
-from pathlib import Path
-
-from agents_flow.hooks.context.work_file import (
-    active_work_files,
+from agents_flow.formats.work_file import (
     goal,
     is_autonomous,
-    is_work_file,
     last_ledger_entry,
     open_tasks,
     parked_tasks,
     section,
     with_ledger_entry,
 )
-from tests.hooks.context.work_text import D3_WORK, WORK, write_work
+from tests.formats.work_text import D3_WORK, WORK
 
 LINES = WORK.splitlines()
-
-
-def test_active_work_files_are_sorted(tmp_path: Path) -> None:
-    write_work(tmp_path, "b.md")
-    write_work(tmp_path, "a.md")
-    assert [path.name for path in active_work_files(tmp_path)] == ["a.md", "b.md"]
-
-
-def test_missing_folder_gives_no_files(tmp_path: Path) -> None:
-    assert active_work_files(tmp_path) == []
 
 
 def test_goal_is_one_line() -> None:
@@ -64,9 +50,3 @@ def test_parked_tasks_are_not_open_and_mode_is_read() -> None:
 
 def test_without_mode_line_the_run_is_not_autonomous() -> None:
     assert not is_autonomous(LINES)
-
-
-def test_is_work_file() -> None:
-    assert is_work_file("docs/work/1-a.md")
-    assert not is_work_file("docs/work/sub/1-a.md")
-    assert not is_work_file("docs/product.md")

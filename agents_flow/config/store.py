@@ -6,7 +6,7 @@ from pathlib import Path
 
 from agents_flow.config.model import FORMAT_VERSION, TIER_NAMES, TOOLS, Config, ConfigError, default_tiers
 from agents_flow.config.paths import config_path
-from agents_flow.render.serialize import checked_key, quoted
+from agents_flow.formats.basic_strings import checked_key, quoted
 
 INT_KEYS = (
     "session_token_limit",

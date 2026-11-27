@@ -4,7 +4,8 @@ The call asks the user where the tool can; elsewhere it degrades to a block. The
 agent to return DECISION_NEEDED. Shell cases come from `d2_commands`, with the command prefixes of
 the vendored `rules.toml`; a missing or bad rules file logs a warning and keeps the shell-only cases.
 Edits (including Codex `apply_patch`) ask for a delete, a file under a migration folder, or a
-`contract_paths` match.
+`contract_paths` match; so does a shell command that writes such a file (`shell_writes`: redirection,
+`Set-Content`, `tee`, the destination of `cp`, `sed -i`, ...), with the same text.
 Sole exception: deleting a finished work file, one whose file name is a whole word in the
 history file (a history line ends with it, for example `stage-2-hooks-installer.md`; D3).
 With `Mode: autonomous` in an active work file, the call is denied with "park this task" instead,
@@ -13,20 +14,21 @@ so no native prompt stops the run: the run parks the task and goes on.
 
 import logging
 import re
+from collections.abc import Iterable
 from fnmatch import fnmatch
+from pathlib import PurePosixPath
 
-from agents_flow.config.paths import rules_path
-from agents_flow.hooks.context.work_file import active_work_files, is_autonomous, read_work_lines
+from agents_flow.config.paths import HISTORY_DOC, active_work_files, is_work_file, rules_path
+from agents_flow.formats.work_file import is_autonomous, read_work_lines
 from agents_flow.hooks.events import Decision, EventKind, HookEvent, ToolCall, ToolKind
 from agents_flow.hooks.guards.d2_commands import DELETE, CommandRules, command_rules, findings
+from agents_flow.hooks.guards.shell_writes import write_targets
 from agents_flow.hooks.handlers import HookContext
 from agents_flow.hooks.project_paths import parts, relative
 from agents_flow.permissions.rules import RulesError, read_rules
 
 LOGGER = logging.getLogger(__name__)
 
-WORK_FOLDER = "docs/work/"
-HISTORY_FILE = "docs/history.md"
 MIGRATION_FOLDERS = frozenset({"migrations", "migration", "migrate"})
 TEXT = "DECISION_NEEDED: {what}. Return DECISION_NEEDED to the user; do not work around this check."
 PARK_TEXT = (
@@ -38,12 +40,10 @@ PARK_TEXT = (
 def finished_work_file(path: str, context: HookContext, event: HookEvent) -> bool:
     """True for a work file whose name is already in the history file."""
     rel = relative(path, event.cwd, context.root)
-    if not (rel.startswith(WORK_FOLDER) and rel.endswith(".md")):
+    history = context.root / HISTORY_DOC
+    if not is_work_file(rel) or not history.is_file():
         return False
-    history = context.root / HISTORY_FILE
-    name = rel.removeprefix(WORK_FOLDER)
-    if "/" in name or not history.is_file():
-        return False
+    name = PurePosixPath(rel).name
     pattern = rf"(?<![\w./-]){re.escape(name)}(?![\w-])|{re.escape(rel)}"
     return re.search(pattern, history.read_text(encoding="utf-8")) is not None
 
@@ -66,7 +66,7 @@ def shell_reason(call: ToolCall, context: HookContext, event: HookEvent) -> str:
     for found in findings(call.command, load_command_rules(context)):
         if not (found.what == DELETE and deletion_allowed(found.targets, context, event)):
             return found.what
-    return ""
+    return path_reason(write_targets(call.command), context, event)
 
 
 def is_contract(rel: str, context: HookContext) -> bool:
@@ -84,10 +84,15 @@ def edit_reason(call: ToolCall, context: HookContext, event: HookEvent) -> str:
     """What in the edit needs the user, or '' when nothing does."""
     if call.deleted and not deletion_allowed(call.deleted, context, event):
         return "file delete"
-    paths = [relative(path, event.cwd, context.root) for path in call.paths]
-    if any(is_migration(rel) for rel in paths):
+    return path_reason(call.paths, context, event)
+
+
+def path_reason(paths: Iterable[str], context: HookContext, event: HookEvent) -> str:
+    """'migration' or 'contract change' when a written path is one, else ''."""
+    rels = [relative(path, event.cwd, context.root) for path in paths]
+    if any(is_migration(rel) for rel in rels):
         return "migration"
-    if any(is_contract(rel, context) for rel in paths):
+    if any(is_contract(rel, context) for rel in rels):
         return "contract change"
     return ""
 

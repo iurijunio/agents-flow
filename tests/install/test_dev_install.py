@@ -1,3 +1,4 @@
+import base64
 import json
 import re
 import subprocess
@@ -6,7 +7,8 @@ import tomllib
 from pathlib import Path
 
 from agents_flow.cli import main
-from agents_flow.config.paths import state_folder
+from agents_flow.config.paths import DATA_FOLDER, RUNTIME_FOLDER, rules_path, state_folder
+from agents_flow.config.test_patterns import to_pattern
 from agents_flow.install.dev_install import (
     CONFIG_WRITERS,
     STATE_LINE,
@@ -19,7 +21,8 @@ from agents_flow.render.targets import RENDERERS
 from tests.hooks.conftest import PAYLOADS
 
 LINT_CONFIG = (
-    "format_version = 1\ntest_patterns = ['\\bmake\\ test\\b']\n\n[lint]\npy = \"ruff check {path}\"\n"
+    f"format_version = 1\ntest_patterns = ['{to_pattern('make test')}']\n\n"
+    '[lint]\npy = "ruff check {path}"\n'
 )
 
 
@@ -189,3 +192,35 @@ def test_skill_launcher_runs_the_vendored_script(target: Path):
         )
         assert result.returncode == 0, result.stderr.decode("utf-8")
     assert (target / ".agents-flow/rules/migrations.md").is_file()
+
+
+def test_runtime_layout_after_dev_install(target: Path):
+    runtime = target / RUNTIME_FOLDER
+    assert (runtime / "run.py").is_file()
+    assert (runtime / "agents_flow/hooks/runner.py").is_file()
+    assert rules_path(target).is_file()
+    assert not (target / DATA_FOLDER / "hooks").exists()
+    assert not (runtime / "agents_flow/render").exists()
+    assert not (runtime / "agents_flow/definitions").exists()
+
+
+def hook_commands(target: Path) -> list[str]:
+    """Every hook command of the Claude and Codex configs, Codex `commandWindows` decoded."""
+    commands = []
+    for relative in (".claude/settings.json", ".codex/hooks.json"):
+        events = json.loads((target / relative).read_text(encoding="utf-8"))["hooks"]
+        hooks = [hook for groups in events.values() for group in groups for hook in group["hooks"]]
+        commands += [hook["command"] for hook in hooks]
+        encoded = [hook["commandWindows"].rsplit(" ", 1)[1] for hook in hooks if "commandWindows" in hook]
+        commands += [base64.b64decode(text).decode("utf-16-le") for text in encoded]
+    return commands
+
+
+def test_every_caller_points_to_the_runtime(target: Path):
+    runtime = f"{DATA_FOLDER}/runtime"
+    commands = hook_commands(target)
+    assert commands and all(f"{runtime}/run.py" in command.replace("\\", "/") for command in commands)
+    plugin = (target / ".opencode/plugins/agents-flow/index.ts").read_text(encoding="utf-8")
+    assert f'const ENTRY_SCRIPT = "{runtime}/run.py"' in plugin
+    launchers = [*target.glob(".claude/skills/*/scripts/*.py"), *target.glob(".agents/skills/*/scripts/*.py")]
+    assert launchers and all(f'"{runtime}"' in path.read_text(encoding="utf-8") for path in launchers)

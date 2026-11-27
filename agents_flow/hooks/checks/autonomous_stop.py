@@ -6,14 +6,10 @@ Only a session that asked for the run is held (`tracking/autonomous_run.py` reco
 other session stops freely. OpenCode has no Stop hook that can block; there the text rule applies.
 """
 
+from agents_flow.config.paths import active_work_files
+from agents_flow.formats.work_file import is_autonomous, open_tasks, read_work_lines
 from agents_flow.hooks.checks.reject_once import reject_once_per_situation
 from agents_flow.hooks.checks.session_size import over_session_limit
-from agents_flow.hooks.context.work_file import (
-    active_work_files,
-    is_autonomous,
-    open_tasks,
-    read_work_lines,
-)
 from agents_flow.hooks.events import Decision, HookEvent
 from agents_flow.hooks.handlers import HookContext
 from agents_flow.hooks.state import read_autonomous_requested

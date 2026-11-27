@@ -7,6 +7,7 @@ from agents_flow.hooks.shell_words import (
     pipelines,
     program_name,
     stages,
+    without_prefixes,
     words,
 )
 
@@ -21,6 +22,10 @@ def test_unbalanced_quote_falls_back_to_plain_split():
 
 def test_command_words_drop_env_and_wrappers():
     assert command_words("CI=1 sudo rm -rf x") == ["rm", "-rf", "x"]
+
+
+def test_without_prefixes_takes_a_word_list():
+    assert without_prefixes(["CI=1", "sudo", "tee", "x"]) == ["tee", "x"]
 
 
 def test_pipelines_split_lists_and_pipes():

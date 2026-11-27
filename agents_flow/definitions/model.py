@@ -1,4 +1,4 @@
-"""Neutral definitions: the validated form of agent, skill and path rule files of a kit."""
+"""Neutral definitions: the validated form of agent and skill files of a kit."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -34,14 +34,6 @@ class AgentDefinition:
     source: Path
 
 
-class DefinitionError(Exception):
-    """One or more definition files break the contract."""
-
-    def __init__(self, issues: list[str]) -> None:
-        self.issues = tuple(issues)
-        super().__init__("\n".join(self.issues))
-
-
 @dataclass(frozen=True)
 class SkillFile:
     """A file of a skill folder other than `SKILL.md`, copied unchanged."""
@@ -62,14 +54,3 @@ class SkillDefinition:
     source: Path
     scripts: tuple[str, ...] = ()
     status: str | None = None
-
-
-@dataclass(frozen=True)
-class PathRule:
-    """One path-scoped rule: `kit/rules/<name>.md`. `text` is the source file, unchanged."""
-
-    name: str
-    paths: tuple[str, ...]
-    body: str
-    text: str
-    source: Path

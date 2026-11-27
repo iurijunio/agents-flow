@@ -4,8 +4,8 @@ OpenCode read the unchanged source from `.agents-flow/rules/<name>.md`."""
 from pathlib import PurePosixPath
 
 from agents_flow.config.paths import DATA_FOLDER, PATH_RULES_FOLDER
-from agents_flow.definitions.model import PathRule
 from agents_flow.definitions.path_rule_loader import RULES_FOLDER
+from agents_flow.formats.path_rule import PathRule
 from agents_flow.render.rendered import RenderedFile, notice
 from agents_flow.render.serialize import markdown_document, yaml_frontmatter
 

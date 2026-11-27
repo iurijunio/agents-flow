@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from agents_flow.definitions.model import PathRule
+from agents_flow.formats.path_rule import PathRule
 from agents_flow.render.path_rules import claude_rule, hook_rule
 
 SOURCE = '+++\nname = "migrations"\npaths = ["db/**"]\n+++\n\nAdd a new one.\n'

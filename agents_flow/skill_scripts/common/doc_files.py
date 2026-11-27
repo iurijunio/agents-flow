@@ -5,15 +5,10 @@ Every write and delete goes through this module, which refuses any other path.
 
 from pathlib import Path, PurePosixPath
 
-from agents_flow.hooks.context.constitution_format import CONSTITUTION_FILE
-from agents_flow.hooks.context.work_file import WORK_FOLDER
+from agents_flow.config.paths import CONSTITUTION_DOC, HISTORY_DOC, PRODUCT_DOC, WORK_FOLDER
 from agents_flow.skill_scripts.common.errors import UsageError
 
-PRODUCT_DOC = PurePosixPath("docs/product.md")
-CONSTITUTION_DOC = PurePosixPath(CONSTITUTION_FILE)
-HISTORY_DOC = PurePosixPath("docs/history.md")
 WRITABLE_FILES = frozenset({PRODUCT_DOC, CONSTITUTION_DOC, HISTORY_DOC})
-WRITABLE_FOLDER = PurePosixPath(WORK_FOLDER.as_posix())
 
 
 class DocPathError(UsageError):
@@ -30,7 +25,7 @@ def relative_doc(root: Path, path: Path) -> PurePosixPath:
 
 def is_writable(rel: PurePosixPath) -> bool:
     """True for the allowed doc files and for files directly inside `docs/work/`."""
-    return rel in WRITABLE_FILES or rel.parent == WRITABLE_FOLDER
+    return rel in WRITABLE_FILES or rel.parent == WORK_FOLDER
 
 
 def checked(root: Path, path: Path) -> Path:

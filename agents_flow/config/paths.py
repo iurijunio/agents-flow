@@ -1,14 +1,21 @@
-"""Where agents-flow keeps its own files inside a target project."""
+"""Where agents-flow keeps its own files and finds the project docs inside a target project."""
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 DATA_FOLDER = ".agents-flow"
 CONFIG_FILE = "config.toml"
 STATE_FOLDER = "state"
-HOOKS_FOLDER = "hooks"
 RULES_FILE = "rules.toml"
 PATH_RULES_FOLDER = "rules"
 ROOT_MARKERS = (DATA_FOLDER, ".git")
+DOCS_FOLDER = PurePosixPath("docs")
+WORK_FOLDER = DOCS_FOLDER / "work"
+WORK_SUFFIX = ".md"
+HISTORY_DOC = DOCS_FOLDER / "history.md"
+PRODUCT_DOC = DOCS_FOLDER / "product.md"
+CONSTITUTION_DOC = DOCS_FOLDER / "constitution.md"
+RUNTIME_FOLDER = PurePosixPath(DATA_FOLDER, "runtime")
+RULES_COPY = PurePosixPath(DATA_FOLDER, RULES_FILE)
 
 
 def find_project_root(start: Path) -> Path:
@@ -30,16 +37,22 @@ def state_folder(root: Path) -> Path:
     return root / DATA_FOLDER / STATE_FOLDER
 
 
-def hooks_folder(root: Path) -> Path:
-    """Folder of the vendored hook code and its entry script."""
-    return root / DATA_FOLDER / HOOKS_FOLDER
-
-
 def rules_path(root: Path) -> Path:
-    """Vendored copy of the permission rules that the decision gate reads."""
-    return hooks_folder(root) / RULES_FILE
+    """Copy of the permission rules that the hooks read."""
+    return root / RULES_COPY
 
 
 def path_rules_folder(root: Path) -> Path:
     """Folder of the path-scoped rule sources that the `context/path_rules` hook reads."""
     return root / DATA_FOLDER / PATH_RULES_FOLDER
+
+
+def active_work_files(root: Path) -> list[Path]:
+    """Work files of the project (`docs/work/*.md`), sorted by name."""
+    return sorted((root / WORK_FOLDER).glob("*" + WORK_SUFFIX))
+
+
+def is_work_file(rel: str) -> bool:
+    """True for a project-relative `docs/work/<name>.md` path."""
+    path = PurePosixPath(rel)
+    return path.parent == WORK_FOLDER and path.suffix == WORK_SUFFIX

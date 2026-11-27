@@ -1,5 +1,5 @@
-from agents_flow.hooks.context.work_format import work_file_faults
-from tests.hooks.context.work_text import D3_WORK
+from agents_flow.formats.work_format import work_file_faults
+from tests.formats.work_text import D3_WORK
 
 LINES = D3_WORK.splitlines()
 BAD_MARKER = "Bad task marker (use `- [ ] T<n>`, `- [x] T<n>`, `- [!] T<n>`)"

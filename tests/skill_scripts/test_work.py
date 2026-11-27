@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from agents_flow.hooks.context.work_format import work_file_faults
+from agents_flow.formats.work_format import work_file_faults
 from agents_flow.skill_scripts import work
 from agents_flow.skill_scripts.common.script_io import EXIT_USAGE
 from tests.skill_scripts.sample_docs import WORK, write_doc, write_work

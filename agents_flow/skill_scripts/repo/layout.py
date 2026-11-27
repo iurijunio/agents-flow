@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from agents_flow.hooks.context.constitution_format import CONSTITUTION_FILE
+from agents_flow.config.paths import CONSTITUTION_DOC
 from agents_flow.skill_scripts.repo.file_scan import files_like, is_skipped
 
 RULE_FILE_GLOBS = (
@@ -13,7 +13,7 @@ RULE_FILE_GLOBS = (
     ".cursorrules",
     ".cursor/rules/*",
     ".github/copilot-instructions.md",
-    CONSTITUTION_FILE,
+    CONSTITUTION_DOC.as_posix(),
     ".editorconfig",
     "ruff.toml",
     ".ruff.toml",

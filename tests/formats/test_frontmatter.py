@@ -1,6 +1,6 @@
 import pytest
 
-from agents_flow.definitions.frontmatter import parse_document, split_document
+from agents_flow.formats.frontmatter import parse_document, split_document
 
 
 def test_split_returns_frontmatter_and_body():

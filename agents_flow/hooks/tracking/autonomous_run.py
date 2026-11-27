@@ -9,7 +9,7 @@ not name the agent (None) counts as the main agent. The flag lives under `AUTONO
 
 import re
 
-from agents_flow.hooks.context.work_file import AUTONOMOUS_SKILL
+from agents_flow.formats.work_file import AUTONOMOUS_SKILL
 from agents_flow.hooks.events import MAIN_AGENT, Decision, EventKind, HookEvent, ToolCall, ToolKind
 from agents_flow.hooks.handlers import HookContext
 from agents_flow.hooks.state import AUTONOMOUS_REQUESTED_KEY

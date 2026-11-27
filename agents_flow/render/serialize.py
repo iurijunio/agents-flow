@@ -1,57 +1,13 @@
 """Write YAML frontmatter and TOML values safely. Standard library only.
 
 Strings are always double-quoted. The escapes used are valid in both YAML and TOML
-double-quoted (basic) strings.
+double-quoted (basic) strings; the string and key primitives live in
+`agents_flow/formats/basic_strings.py`.
 """
 
-import re
-import unicodedata
+from agents_flow.formats.basic_strings import checked_key, escape_basic, quoted
 
-KEY_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
-NAMED_ESCAPES = {
-    "\\": "\\\\",
-    '"': '\\"',
-    "\n": "\\n",
-    "\t": "\\t",
-    "\r": "\\r",
-    "\b": "\\b",
-    "\f": "\\f",
-}
-UNSAFE_CATEGORIES = frozenset({"Cc", "Cf", "Co", "Cn"})
-BMP_MAX = 0xFFFF
 YamlValue = str | list[str] | list[dict[str, str]]
-
-
-def escape_char(char: str, keep: frozenset[str]) -> str:
-    """Escape one character unless it is in `keep` or plainly printable."""
-    if char in keep:
-        return char
-    if char in NAMED_ESCAPES:
-        return NAMED_ESCAPES[char]
-    category = unicodedata.category(char)
-    if category == "Cs":
-        raise ValueError(f"lone surrogate U+{ord(char):04X} cannot be written")
-    if category in UNSAFE_CATEGORIES:
-        code = ord(char)
-        return f"\\u{code:04X}" if code <= BMP_MAX else f"\\U{code:08X}"
-    return char
-
-
-def escape_basic(text: str, keep: frozenset[str] = frozenset()) -> str:
-    """Escape text for a double-quoted YAML or TOML basic string."""
-    return "".join(escape_char(char, keep) for char in text)
-
-
-def quoted(text: str) -> str:
-    """Return text as a double-quoted string."""
-    return f'"{escape_basic(text)}"'
-
-
-def checked_key(key: str) -> str:
-    """Return the key if it is a plain identifier. Raise ValueError otherwise."""
-    if not KEY_PATTERN.fullmatch(key):
-        raise ValueError(f"key '{key}' is not a plain identifier")
-    return key
 
 
 def checked_comment(comment: str) -> str:

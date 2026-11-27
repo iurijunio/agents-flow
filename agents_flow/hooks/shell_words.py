@@ -27,7 +27,12 @@ def words(stage: str) -> list[str]:
 
 def command_words(stage: str) -> list[str]:
     """Words of one stage without leading env assignments and wrappers such as `sudo`."""
-    result = words(stage)
+    return without_prefixes(words(stage))
+
+
+def without_prefixes(stage_words: list[str]) -> list[str]:
+    """The words without leading env assignments and wrappers such as `sudo`."""
+    result = stage_words
     while result and (ENV_ASSIGNMENT.match(result[0]) or result[0] in PREFIX_WORDS):
         result = result[1:]
     return result

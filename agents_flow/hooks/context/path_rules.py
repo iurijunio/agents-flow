@@ -12,7 +12,7 @@ that cannot inject, leaves them for the next call. The text has no date, time or
 (D6).
 """
 
-from agents_flow.definitions.path_rule_fields import MAX_BODY_LINES
+from agents_flow.formats.path_rule_fields import MAX_BODY_LINES
 from agents_flow.hooks.context.rule_sources import Snippet, article_snippets, rule_snippets
 from agents_flow.hooks.events import CLAUDE, OPENCODE, Decision, EventKind, HookEvent, ToolCall, ToolKind
 from agents_flow.hooks.handlers import HookContext

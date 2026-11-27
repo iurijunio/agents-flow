@@ -6,7 +6,8 @@ written once when either tool is selected.
 
 from collections.abc import Callable, Iterable
 
-from agents_flow.definitions.model import AgentDefinition, PathRule, SkillDefinition
+from agents_flow.definitions.model import AgentDefinition, SkillDefinition
+from agents_flow.formats.path_rule import PathRule
 from agents_flow.render import claude_code, codex, opencode, path_rules, skills
 from agents_flow.render.rendered import RenderedFile
 

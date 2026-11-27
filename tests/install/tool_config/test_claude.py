@@ -6,7 +6,7 @@ from agents_flow.install.tool_config.claude import EVENTS, SETTINGS, files, hook
 from agents_flow.install.tool_config.json_files import ConfigFileError, command_group
 from tests.install.tool_config.rules_data import PERMISSIONS, RULES_ONLY
 
-COMMAND = 'python "$CLAUDE_PROJECT_DIR/.agents-flow/hooks/run.py" claude'
+COMMAND = 'python "$CLAUDE_PROJECT_DIR/.agents-flow/runtime/run.py" claude'
 
 
 def settings(tmp_path, existing=None):

@@ -31,7 +31,7 @@ def test_new_project_starts_with_brainstorm(tmp_path: Path) -> None:
 
 def test_fresh_dev_install_target_starts_with_brainstorm(tmp_path: Path) -> None:
     for name in (
-        ".agents-flow/hooks/run.py",
+        ".agents-flow/runtime/run.py",
         ".opencode/plugins/agents-flow/index.ts",
         ".gitignore",
         ".gitattributes",

@@ -6,7 +6,7 @@ Commands: features, set, check. See `build_parser` for the arguments.
 import argparse
 from pathlib import Path
 
-from agents_flow.hooks.context.work_file import WORK_FOLDER, active_work_files
+from agents_flow.config.paths import PRODUCT_DOC, WORK_FOLDER, active_work_files
 from agents_flow.skill_scripts import product_format
 from agents_flow.skill_scripts.common import doc_files
 from agents_flow.skill_scripts.common.errors import UsageError
@@ -19,7 +19,7 @@ from agents_flow.skill_scripts.common.script_io import (
     usage_error,
 )
 
-PRODUCT = doc_files.PRODUCT_DOC.as_posix()
+PRODUCT = PRODUCT_DOC.as_posix()
 
 
 def feature_id(value: str) -> str:
@@ -31,7 +31,7 @@ def feature_id(value: str) -> str:
 
 def product_lines(root: Path) -> list[str]:
     """The lines of `docs/product.md`; UsageError when it is missing."""
-    path = root / doc_files.PRODUCT_DOC
+    path = root / PRODUCT_DOC
     if not path.is_file():
         raise UsageError(f"{PRODUCT} is missing (run the prd skill)")
     return doc_files.read_lines(path)
@@ -54,7 +54,7 @@ def set_feature(args: argparse.Namespace, root: Path) -> int:
     if feature.status == "active" and feature.work == product_format.NO_WORK:
         return report([f"{PRODUCT}: {feature.id} active needs --work <file in {WORK_FOLDER.as_posix()}/>."])
     if new != lines:
-        doc_files.write_lines(root, root / doc_files.PRODUCT_DOC, new)
+        doc_files.write_lines(root, root / PRODUCT_DOC, new)
     emit([OK])
     return EXIT_OK
 

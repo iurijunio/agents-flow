@@ -3,16 +3,15 @@
 An article is one list line: `- C<n> <rule>`, then a check suffix and an optional paths suffix
 (an em dash, then `check:` or `paths:`). The id may also be bold (`- **C<n>** ...`). A removed
 article keeps its id and adds an em dash and `removed`. The paths suffix is last; its globs are
-comma-separated (see `agents_flow/hooks/path_globs.py`). An article without paths covers every
+comma-separated (see `agents_flow/formats/path_globs.py`). An article without paths covers every
 file.
 """
 
 import re
 from dataclasses import dataclass
 
-from agents_flow.hooks.path_globs import split_globs
+from agents_flow.formats.path_globs import split_globs
 
-CONSTITUTION_FILE = "docs/constitution.md"
 ARTICLE = re.compile(r"^- (?:\*\*(C\d+)\*\*|(C\d+))(?=\s|$)")
 EM_DASH = "—"
 PATHS_SUFFIX = re.compile(rf"\s+{EM_DASH}\s+paths:\s*(.*)$")

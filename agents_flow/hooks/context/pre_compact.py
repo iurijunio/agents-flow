@@ -9,7 +9,8 @@ import os
 import tempfile
 from pathlib import Path
 
-from agents_flow.hooks.context.work_file import active_work_files, open_tasks, with_ledger_entry
+from agents_flow.config.paths import active_work_files
+from agents_flow.formats.work_file import open_tasks, with_ledger_entry
 from agents_flow.hooks.events import Decision, HookEvent
 from agents_flow.hooks.handlers import HookContext
 from agents_flow.hooks.repo_files import changed_files

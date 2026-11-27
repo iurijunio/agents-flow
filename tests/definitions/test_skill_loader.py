@@ -4,8 +4,9 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from agents_flow.definitions.loader import PARTIALS_FOLDER
-from agents_flow.definitions.model import DefinitionError, SkillFile
+from agents_flow.definitions.model import SkillFile
 from agents_flow.definitions.skill_loader import SKILL_FILE, SKILLS_FOLDER, load_skill, load_skills
+from agents_flow.formats.definition_error import DefinitionError
 from tests.conftest import frontmatter_text
 
 VALID = {"name": '"probe"', "description": '"Probe the code."', "partials": "[]"}

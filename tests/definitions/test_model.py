@@ -1,10 +1,4 @@
-from agents_flow.definitions.model import Access, DefinitionError, Tier
-
-
-def test_definition_error_keeps_issues_and_joins_message():
-    error = DefinitionError(["a: one", "b: two"])
-    assert error.issues == ("a: one", "b: two")
-    assert str(error) == "a: one\nb: two"
+from agents_flow.definitions.model import Access, Tier
 
 
 def test_enums_use_contract_values():

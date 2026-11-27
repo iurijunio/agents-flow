@@ -1,32 +1,13 @@
 """Contract rules for definition frontmatter. Each check returns issues as "key: message"."""
 
-import re
 from enum import StrEnum
 from pathlib import Path
 
 from agents_flow.definitions.model import Access, Tier
+from agents_flow.formats.field_checks import NAME_PATTERN, check_keys, check_name
 
-NAME_PATTERN = re.compile(r"[a-z0-9-]{1,64}")
 MAX_DESCRIPTION_LENGTH = 1024
 AGENT_KEYS = ("name", "description", "tier", "access", "partials")
-
-
-def check_keys(
-    fields: dict[str, object], required: tuple[str, ...], optional: tuple[str, ...] = ()
-) -> list[str]:
-    """Report missing required keys and keys that are neither required nor optional."""
-    issues = [f"{key}: required key is missing" for key in required if key not in fields]
-    unknown = sorted(set(fields) - set(required) - set(optional))
-    return issues + [f"{key}: unknown key" for key in unknown]
-
-
-def check_name(value: object, stem: str) -> list[str]:
-    """Name matches the pattern and equals the file stem."""
-    if not isinstance(value, str) or not NAME_PATTERN.fullmatch(value):
-        return ["name: must be 1-64 characters of [a-z0-9-]"]
-    if value != stem:
-        return [f"name: '{value}' must equal the file stem '{stem}'"]
-    return []
 
 
 def check_description(value: object) -> list[str]:

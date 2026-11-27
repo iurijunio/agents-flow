@@ -10,7 +10,9 @@ Approved design of the kit. Change a section only after the user approves the ch
 - **D2 — Decision gate.** Agents never decide: new dependency, file or folder deletion, migration,
   contract change, push, branch change or history rewrite (`git reset --hard`, `git rebase`;
   `git merge` stays free), scope change. They return `DECISION_NEEDED`. A `PreToolUse` hook blocks
-  those commands. Sole exception: deleting a finished work file after its line is in
+  those commands, and edits or shell writes (redirection, `Set-Content`, `Out-File`, `New-Item`,
+  `tee`, the target of `cp`/`mv`/`Copy-Item`/`Move-Item`, `sed -i`) to migration and contract
+  paths; code run through `python -c` and similar is out of the hook's reach. Sole exception: deleting a finished work file after its line is in
   `docs/history.md` (D3).
 - **D3 — One work file per active task.** `docs/work/<id>-<slug>.md` holds goal, decisions,
   spec with Gherkin acceptance, plan, tasks and progress ledger. When done, it becomes one line in
@@ -27,7 +29,9 @@ Approved design of the kit. Change a section only after the user approves the ch
   fits (rules must become stack-aware).
 - **D5 — Own output filter, no RTK.** The kit filters command and search output with its own hook
   (errors, failures, summary, full-log path). RTK has no documented hook on native Windows
-  PowerShell, and a foreign binary is a dependency the user must approve.
+  PowerShell, and a foreign binary is a dependency the user must approve. A shell file read
+  (`cat`, `Get-Content`, `head`, `sed -n`, optionally piped into a slicer such as `Select-Object`)
+  is not command output: it passes up to 500 lines, because Codex reads files only through the shell.
 - **D6 — Native rules first, Python hooks second.** Use each tool's `ask`/`deny` permission rules
   where they can express the rule. Hooks cover the rest. Hooks need Python 3 with the standard
   library only. Injected text has no date, time or changing number (prompt caching).
@@ -102,7 +106,7 @@ carry it into target projects.
   `$name` in Codex, `@name` in OpenCode). No `disable-model-invocation`, no `agents/openai.yaml`.
   Skills run in the main agent (no `context: fork`).
 - Hooks depend on the skill name `autonomous` (`AUTONOMOUS_SKILL` in
-  `agents_flow/hooks/context/work_file.py`). Renaming that skill is a contract change.
+  `agents_flow/formats/work_file.py`). Renaming that skill is a contract change.
 - Marker `{skill_dir}` in the body: the folder of the rendered skill. Claude renders
   `${CLAUDE_SKILL_DIR}`; Codex and OpenCode render the project-relative path of the skill
   (`.agents/skills/<name>`).
@@ -114,7 +118,7 @@ carry it into target projects.
 
 ## Skill scripts (contract between `kit/` and `agents_flow/`)
 - Code lives in `agents_flow/skill_scripts/<name>.py`, standard library only, tested like the
-  hooks. The launcher in the skill adds the vendored `.agents-flow/` package to `sys.path` and
+  hooks. The launcher in the skill adds the vendored `.agents-flow/runtime/` folder to `sys.path` and
   calls the module's `main`. One source, no copied logic.
 - Scripts: `work` (`status`, `mark`, `park`, `unpark`, `check`, `new`, `close`), `product`
   (`features`, `set`, `check`), `repo_map`, `constitution` (`check`, `relevant`).
@@ -124,7 +128,7 @@ carry it into target projects.
 - Scripts write only `docs/work/`, `docs/product.md`, `docs/constitution.md` and
   `docs/history.md`. `work close` adds the history line and deletes the work file (the D2
   exception in D3).
-- `work check` and the work file hook share `agents_flow/hooks/context/work_format.py`.
+- `work check` and the work file hook share `agents_flow/formats/work_format.py`.
 - `repo_map` replaces the four fact scouts of `discovery`: stack and versions from manifests;
   test, lint and build commands (manifests, Makefile, CI files); top folders; rule files;
   migration folders. Found commands become a `.agents-flow/config.toml` proposal for the user.
@@ -173,7 +177,8 @@ carry it into target projects.
     - `opencode_paths`: OpenCode `edit` resource globs.
 - Effect mapping: Claude `ask`/`deny` lists; Codex `prompt`/`forbidden`; OpenCode `ask`/`deny`.
 - Rendered places: Claude `.claude/settings.json` `permissions`; Codex
-  `.codex/rules/agents-flow.rules`; OpenCode `opencode.json` `permissions`.
+  `.codex/rules/agents-flow.rules`; OpenCode `opencode.json` `permissions`. The hooks read a copy
+  at `.agents-flow/rules.toml`.
 - Order: rules render in file order. Claude (deny > ask > allow) and Codex (most restrictive
   wins) do not depend on order. OpenCode applies the last match, so the installer writes the
   project's rules, then the kit rules, then the project's `deny` rules again; a project `deny`
@@ -286,10 +291,16 @@ Neutral rules the runtime applies:
 - `kit/`: content copied into target projects: `AGENTS.md`, `agents/`, `partials/`, `skills/`,
   `rules/` (path-scoped rules), `permissions/` (`rules.toml`, rendered into each tool config by
   the installer).
-- `agents_flow/`: Python package. Subpackages: `definitions/`, `render/`, `install/`, `config/`
-  (`.agents-flow/config.toml`), `permissions/` (`rules.toml` reader), `hooks/` (hook logic; each
-  tool config calls these modules, so hooks are tested like other code), `skill_scripts/` (code
-  the skill launchers call).
+- `agents_flow/`: Python package. Subpackages: `formats/` (file formats and path globs shared by
+  the other packages; standard library only, imports nothing else of `agents_flow`),
+  `definitions/`, `render/`, `install/`, `config/` (`.agents-flow/config.toml`, project paths
+  including the doc paths, the test pattern format), `permissions/` (`rules.toml` reader),
+  `hooks/` (hook logic; each tool config calls these modules, so hooks are tested like other
+  code), `skill_scripts/` (code the skill launchers call).
+- Inside a target project, `.agents-flow/` holds: `runtime/` (the vendored code: `run.py` and
+  the `agents_flow` packages that hooks and skill scripts import, without `render/` and
+  `definitions/`), `rules.toml` (copy of the permission rules the hooks read), `rules/` (path rule
+  sources), `config.toml` (project config), `state/` (per-session state, git-ignored).
 - `scripts/`: thin entry points. `tests/`: mirrors `agents_flow/`.
 - `docs/`: this file, `work/` (active stages), `history.md`.
 
@@ -344,7 +355,19 @@ Folders are created by the stage that first uses them.
   - One module for the literal test pattern (`skill_scripts/repo/proposal.py` writes it,
     `install/approved_commands.py` reads it back); one module for doc paths.
   - `[safe_commands]` lists the launchers by hand; the installer could generate them.
-- Final stage, after stage 4: the full installer (dry-run diff, hash manifest, update,
+- Stage 5: done (see `docs/history.md`). Shell writes in the decision gate,
+  `.agents-flow/runtime/` layout, `formats/` package, one source for doc paths and the test
+  pattern (bounds that also match `./gradlew test`), shell file reads exempt from the output
+  filter. Facts from the real runs:
+  - Codex with project `approval_policy = "on-request"` asks before a command leaves the network
+    sandbox (checked interactively by the user).
+  - A dev install over an old layout keeps the old hook entries, because the kit recognizes its
+    entries by the entry script path. The installer's manifest must own these entries.
+  - A work file with `Mode: autonomous` pulls a new session into the run: the gate text and the
+    SessionStart hint lead it to load the `autonomous` skill, and the Stop hook then holds it.
+    This is by design; keep scratch work files interactive unless the test needs the mode.
+  Moved to the installer: `[safe_commands]` generation.
+- Final stage, after stage 5: the full installer (dry-run diff, hash manifest, update,
   uninstall, model offer, `AGENTS.md` marker merge, git pre-commit hook, `quality_gate.py` port).
   Stage 2 ships only a dev install into a scratch project, to test hooks in each real tool.
   Install facts from stage 2 real runs:

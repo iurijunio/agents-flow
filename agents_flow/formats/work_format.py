@@ -9,7 +9,7 @@ fences are not mode lines. The ledger has at least one entry.
 
 import re
 
-from agents_flow.hooks.context.work_file import (
+from agents_flow.formats.work_file import (
     AUTONOMOUS_MODE,
     GOAL,
     HEADING,

@@ -1,6 +1,6 @@
 """`constitution` skill script: check `docs/constitution.md` and pick the articles for some files.
 
-Commands: check, relevant. Article format: `agents_flow/hooks/context/constitution_format.py`.
+Commands: check, relevant. Article format: `agents_flow/formats/constitution_format.py`.
 """
 
 import argparse
@@ -8,15 +8,16 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from agents_flow.hooks.context.constitution_format import EM_DASH, Article, is_removed, parse_articles
-from agents_flow.hooks.path_globs import is_valid_glob, matches
+from agents_flow.config.paths import CONSTITUTION_DOC
+from agents_flow.formats.constitution_format import EM_DASH, Article, is_removed, parse_articles
+from agents_flow.formats.path_globs import is_valid_glob, matches
 from agents_flow.hooks.project_paths import relative
 from agents_flow.skill_scripts.common import doc_files
 from agents_flow.skill_scripts.common.errors import UsageError
 from agents_flow.skill_scripts.common.script_io import EXIT_OK, emit, parse_args, report, usage_error
 
 ARTICLE_CAP = 15
-CONSTITUTION = doc_files.CONSTITUTION_DOC.as_posix()
+CONSTITUTION = CONSTITUTION_DOC.as_posix()
 CHECK_SUFFIX = re.compile(rf"\s{EM_DASH}\s+check:\s*\S")
 FORMAT_HELP = f"`- C<n> <rule> {EM_DASH} check: <how to check it>`"
 
@@ -60,7 +61,7 @@ def constitution_faults(text: str) -> list[str]:
 
 def constitution_text(root: Path) -> str | None:
     """The constitution text, or None when the file is missing."""
-    return doc_files.read_text(root / doc_files.CONSTITUTION_DOC)
+    return doc_files.read_text(root / CONSTITUTION_DOC)
 
 
 def check(args: argparse.Namespace, root: Path) -> int:

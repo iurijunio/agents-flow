@@ -8,11 +8,10 @@ import logging
 import os
 from pathlib import Path
 
+from agents_flow.config.paths import DOCS_FOLDER, PRODUCT_DOC
 from agents_flow.hooks.events import Decision, HookEvent
 from agents_flow.hooks.handlers import HookContext
 
-DOCS_FOLDER = "docs"
-PRODUCT_DOC = Path(DOCS_FOLDER) / "product.md"
 DOC_SUFFIX = ".md"
 ROOT_KIT_FILES = frozenset({"opencode.json"})
 """Root files the kit installer writes outside dot folders (see `install/tool_config/`)."""
@@ -41,7 +40,7 @@ def has_code(root: Path) -> bool:
     for folder, subfolders, files in os.walk(root, onerror=log_walk_error):
         at_root = Path(folder) == root
         subfolders[:] = [
-            name for name in subfolders if not is_hidden(name) and not (at_root and name == DOCS_FOLDER)
+            name for name in subfolders if not is_hidden(name) and not (at_root and name == DOCS_FOLDER.name)
         ]
         for name in files:
             kit_file = at_root and name.lower() in ROOT_KIT_FILES
