@@ -24,6 +24,14 @@ def read_text(path: Path) -> str:
         raise DefinitionError([f"{path}: {error}"]) from error
 
 
+def read_unchanged(path: Path) -> str:
+    """Read a UTF-8 file keeping its line endings and BOM. Raise DefinitionError naming the file."""
+    try:
+        return path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise DefinitionError([f"{path}: {error}"]) from error
+
+
 def read_raw(path: Path) -> RawDefinition:
     """Read and split one file. Raise DefinitionError naming the file."""
     try:

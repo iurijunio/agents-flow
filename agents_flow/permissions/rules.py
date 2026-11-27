@@ -1,18 +1,28 @@
 """Native permission rules (`rules.toml`): the validated form, its reader and the format version.
 
-Contract: "Permission rules format" in docs/design.md. The installer renders the rules into each
-tool's config; the decision-gate hook reads the D2 command prefixes from the vendored copy.
+Contract: "Permission rules format" in docs/design.md. Only format 2 is read. The installer renders
+the whole set into each tool's config; the hooks read the D2 rules and the secrets from the
+vendored copy.
 """
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
-FORMAT_VERSION = 1
+from agents_flow.permissions.fields import RulesError, check_table, choice, required_text, string_list
+from agents_flow.permissions.tables import (
+    Sandbox,
+    Secrets,
+    parse_safe_commands,
+    parse_sandbox,
+    parse_secrets,
+)
+
+FORMAT_VERSION = 2
 KIT_RULES = PurePosixPath("permissions", "rules.toml")
 RULES_SOURCE = PurePosixPath("kit") / KIT_RULES
-TOP_KEYS = frozenset({"format_version", "rule"})
+TOP_KEYS = frozenset({"format_version", "rule", "secrets", "safe_commands", "sandbox"})
 TEXT_KEYS = ("category", "effect", "reason")
 LIST_KEYS = ("commands", "shell_globs", "claude_paths", "opencode_paths")
 PATTERN_KEYS = (*LIST_KEYS, "codex_prefixes")
@@ -37,10 +47,6 @@ class Effect(StrEnum):
     DENY = "deny"
 
 
-class RulesError(ValueError):
-    """The rules file breaks the format."""
-
-
 @dataclass(frozen=True)
 class PermissionRule:
     """One `[[rule]]`. `commands` are prefixes of words split by one space."""
@@ -55,89 +61,81 @@ class PermissionRule:
     opencode_paths: tuple[str, ...] = ()
 
 
-def read_rules(path: Path) -> tuple[PermissionRule, ...]:
+@dataclass(frozen=True)
+class PermissionSet:
+    """The whole file: D2 rules in file order, secrets, safe command prefixes and the sandbox."""
+
+    rules: tuple[PermissionRule, ...]
+    sandbox: Sandbox
+    secrets: Secrets = field(default_factory=Secrets)
+    safe_commands: tuple[str, ...] = ()
+
+
+def read_permissions(path: Path) -> PermissionSet:
     """Load and validate a rules file. Raise RulesError on a bad or missing file."""
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise RulesError(f"{path}: {error}") from error
-    return parse_rules(data)
+    return parse_permissions(data)
 
 
-def parse_rules(data: dict) -> tuple[PermissionRule, ...]:
-    """Validate parsed TOML: known keys, supported version, valid rules."""
-    unknown = sorted(set(data) - TOP_KEYS)
-    if unknown:
-        raise RulesError(f"unknown top-level keys: {', '.join(unknown)}")
+def read_rules(path: Path) -> tuple[PermissionRule, ...]:
+    """Only the D2 rules of a rules file (what the decision gate needs)."""
+    return read_permissions(path).rules
+
+
+def parse_permissions(data: dict) -> PermissionSet:
+    """Validate parsed TOML: known keys, supported version, valid rules and tables."""
+    check_table("rules.toml", data, TOP_KEYS)
     if data.get("format_version") != FORMAT_VERSION:
         raise RulesError(f"format_version must be {FORMAT_VERSION}")
+    if "sandbox" not in data:
+        raise RulesError("[sandbox] is required")
     rules = data.get("rule", [])
     if not isinstance(rules, list):
         raise RulesError("rule must be an array of tables")
-    return tuple(parse_rule(index, rule) for index, rule in enumerate(rules, start=1))
+    return PermissionSet(
+        rules=tuple(parse_rule(f"rule {index}", rule) for index, rule in enumerate(rules, start=1)),
+        sandbox=parse_sandbox(data["sandbox"]),
+        secrets=parse_secrets(data.get("secrets", {})),
+        safe_commands=parse_safe_commands(data.get("safe_commands", {})),
+    )
 
 
-def parse_rule(index: int, rule: object) -> PermissionRule:
-    """Validate one `[[rule]]` table; `index` names it in errors."""
-    if not isinstance(rule, dict):
-        raise RulesError(f"rule {index}: must be a table")
-    unknown = sorted(set(rule) - RULE_KEYS)
-    if unknown:
-        raise RulesError(f"rule {index}: unknown keys {', '.join(unknown)}")
-    if not any(key in rule for key in PATTERN_KEYS):
-        raise RulesError(f"rule {index}: needs at least one pattern key")
-    texts = {key: required_text(index, rule, key) for key in TEXT_KEYS}
-    lists = {key: string_list(index, key, rule[key]) for key in LIST_KEYS if key in rule}
+def parse_rule(where: str, rule: object) -> PermissionRule:
+    """Validate one `[[rule]]` table; `where` names it in errors."""
+    table = check_table(where, rule, RULE_KEYS)
+    if not any(key in table for key in PATTERN_KEYS):
+        raise RulesError(f"{where}: needs at least one pattern key")
+    texts = {key: required_text(where, table, key) for key in TEXT_KEYS}
+    lists = {key: string_list(where, key, table[key]) for key in LIST_KEYS if key in table}
     return PermissionRule(
-        category=choice(index, Category, texts["category"]),
-        effect=choice(index, Effect, texts["effect"]),
+        category=choice(where, Category, texts["category"]),
+        effect=choice(where, Effect, texts["effect"]),
         reason=texts["reason"],
-        codex_prefixes=codex_prefixes(index, rule.get("codex_prefixes", [])),
+        codex_prefixes=codex_prefixes(where, table.get("codex_prefixes", [])),
         **lists,
     )
 
 
-def required_text(index: int, rule: dict, key: str) -> str:
-    """A required non-empty string field."""
-    value = rule.get(key)
-    if not isinstance(value, str) or not value:
-        raise RulesError(f"rule {index}: {key} must be a non-empty string")
-    return value
-
-
-def choice[E: StrEnum](index: int, enum: type[E], value: str) -> E:
-    """The enum member named by `value`."""
-    try:
-        return enum(value)
-    except ValueError:
-        options = ", ".join(member.value for member in enum)
-        raise RulesError(f"rule {index}: '{value}' is not one of {options}") from None
-
-
-def string_list(index: int, key: str, value: object) -> tuple[str, ...]:
-    """A list of non-empty strings."""
-    if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
-        raise RulesError(f"rule {index}: {key} must be a list of non-empty strings")
-    return tuple(value)
-
-
-def codex_prefixes(index: int, value: object) -> tuple[tuple[CodexWord, ...], ...]:
+def codex_prefixes(where: str, value: object) -> tuple[tuple[CodexWord, ...], ...]:
     """Codex patterns: each is a non-empty list of words or of word alternatives."""
     if not isinstance(value, list):
-        raise RulesError(f"rule {index}: codex_prefixes must be a list of patterns")
-    return tuple(codex_pattern(index, pattern) for pattern in value)
+        raise RulesError(f"{where}: codex_prefixes must be a list of patterns")
+    return tuple(codex_pattern(where, pattern) for pattern in value)
 
 
-def codex_pattern(index: int, pattern: object) -> tuple[CodexWord, ...]:
+def codex_pattern(where: str, pattern: object) -> tuple[CodexWord, ...]:
     """One Codex pattern; an inner list holds alternatives for one word."""
     if not isinstance(pattern, list) or not pattern:
-        raise RulesError(f"rule {index}: a codex pattern must be a non-empty list")
+        raise RulesError(f"{where}: a codex pattern must be a non-empty list")
     words: list[CodexWord] = []
     for word in pattern:
         if isinstance(word, str) and word:
             words.append(word)
         elif isinstance(word, list) and word:
-            words.append(string_list(index, "codex_prefixes", word))
+            words.append(string_list(where, "codex_prefixes", word))
         else:
-            raise RulesError(f"rule {index}: a codex word must be a string or a list of strings")
+            raise RulesError(f"{where}: a codex word must be a string or a list of strings")
     return tuple(words)

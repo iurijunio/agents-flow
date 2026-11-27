@@ -1,4 +1,4 @@
-"""Neutral definitions: the validated form of `kit/agents/<name>.md` and `kit/skills/<name>/SKILL.md`."""
+"""Neutral definitions: the validated form of agent, skill and path rule files of a kit."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -59,4 +59,17 @@ class SkillDefinition:
     partials: tuple[str, ...]
     body: str
     files: tuple[SkillFile, ...]
+    source: Path
+    scripts: tuple[str, ...] = ()
+    status: str | None = None
+
+
+@dataclass(frozen=True)
+class PathRule:
+    """One path-scoped rule: `kit/rules/<name>.md`. `text` is the source file, unchanged."""
+
+    name: str
+    paths: tuple[str, ...]
+    body: str
+    text: str
     source: Path

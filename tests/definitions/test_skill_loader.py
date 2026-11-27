@@ -31,7 +31,7 @@ def partials_of(path: Path) -> Path:
 
 
 def test_fixture_skill_loads_with_its_partial(fixture_kit: Path):
-    (skill,) = load_skills(fixture_kit)
+    skill, _ = load_skills(fixture_kit)
     assert skill.name == "clarify"
     assert skill.description == 'Ask "question rounds" until no ambiguity is left.'
     assert skill.partials == ("envelope",)
@@ -40,9 +40,16 @@ def test_fixture_skill_loads_with_its_partial(fixture_kit: Path):
 
 
 def test_extra_files_keep_their_line_endings(fixture_kit: Path):
-    (skill,) = load_skills(fixture_kit)
+    skill, _ = load_skills(fixture_kit)
     rounds = SkillFile(PurePosixPath("references/rounds.md"), "Round rules.\r\nAt most 10 questions.\r\n")
     assert skill.files == (rounds,)
+
+
+def test_fixture_skill_has_scripts_and_status(fixture_kit: Path):
+    plain, tracker = load_skills(fixture_kit)
+    assert (plain.scripts, plain.status) == ((), None)
+    assert tracker.scripts == ("work",)
+    assert tracker.status == "python {skill_dir}/scripts/work.py status"
 
 
 def test_name_must_equal_folder(temp_skill):
@@ -110,3 +117,12 @@ def test_symbolic_link_is_reported(temp_skill, tmp_path: Path):
 
 def test_kit_without_skills_folder_has_no_skills(tmp_path: Path):
     assert load_skills(tmp_path) == ()
+
+
+def test_kit_file_at_a_launcher_path_is_reported(temp_skill):
+    path = temp_skill("probe", frontmatter_text(**(VALID | {"scripts": '["work"]'})))
+    (path.parent / "scripts").mkdir()
+    (path.parent / "scripts/work.py").write_text("x", encoding="utf-8")
+    with pytest.raises(DefinitionError) as caught:
+        load_skill(path.parent, partials_of(path))
+    assert caught.value.issues == (f"{path}: scripts/work.py clashes with the launcher of a listed script",)

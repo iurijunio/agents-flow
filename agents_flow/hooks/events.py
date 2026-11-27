@@ -36,6 +36,10 @@ class ToolKind(StrEnum):
 
 
 MAIN_AGENT = ""
+CLAUDE = "claude"
+CODEX = "codex"
+OPENCODE = "opencode"
+"""Tool names: the runner argument and the `HookEvent.tool` values."""
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,8 @@ class HookEvent:
     `detail` is the session start source or the compaction trigger.
     `agent_id` names one subagent run (SUBAGENT_START, SUBAGENT_STOP) when the tool gives it.
     `tokens` is the token count of one model request (MODEL_REQUEST), 0 when unknown.
+    `tool` is the adapter name the runner was called with (`claude`, `codex`, `opencode`), so a
+    handler can respect what a tool does natively; '' when unknown.
     """
 
     kind: EventKind
@@ -84,6 +90,7 @@ class HookEvent:
     transcript: Path | None = None
     agent_id: str = ""
     tokens: int = 0
+    tool: str = ""
 
 
 class Action(StrEnum):
@@ -104,11 +111,14 @@ class Decision:
 
     `command` is the new shell command of a REWRITE. APPEND_PROMPT adds `text` to the user
     prompt; a tool that cannot do that blocks the prompt with `text` as the reason.
+    `remember` holds session state (key, value) pairs that the runner saves only when an INJECT
+    reaches the agent, so a handler can record what it injected.
     """
 
     action: Action = Action.ALLOW
     text: str = ""
     command: str = ""
+    remember: tuple[tuple[str, object], ...] = ()
 
     @classmethod
     def allow(cls) -> "Decision":
@@ -123,8 +133,8 @@ class Decision:
         return cls(Action.ASK, reason)
 
     @classmethod
-    def inject(cls, text: str) -> "Decision":
-        return cls(Action.INJECT, text)
+    def inject(cls, text: str, remember: tuple[tuple[str, object], ...] = ()) -> "Decision":
+        return cls(Action.INJECT, text, remember=remember)
 
     @classmethod
     def rewrite(cls, command: str) -> "Decision":

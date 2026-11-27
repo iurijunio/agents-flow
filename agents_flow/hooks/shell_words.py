@@ -61,6 +61,11 @@ def stages(command: str) -> list[list[str]]:
     return [stage for pipeline in pipelines(command) for stage in pipeline]
 
 
+def program_name(word: str) -> str:
+    """Compare form of a program name: no case, no `.exe` (PowerShell and Windows)."""
+    return word.casefold().removesuffix(".exe")
+
+
 def operands(stage_words: list[str], skip: int = 1) -> list[str]:
     """Words after the first `skip` words that are not flags (words starting with `-`)."""
     return [word for word in stage_words[skip:] if not word.startswith("-")]

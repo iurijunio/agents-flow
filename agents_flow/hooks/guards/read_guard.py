@@ -1,15 +1,19 @@
-"""Read guard: a whole-file read of a generated or large file is blocked with a hint.
+"""Read guard: a read of a secret, or a whole-file read of a generated or large file, is blocked.
 
-Covers read tools and, because Codex has no read tool, shell reads with `cat`, `type` and
-`Get-Content`. A read with a line range, or a shell read piped into another command, passes.
+Secrets are the `[secrets]` paths of the vendored `rules.toml` (see `secret_paths.py`); any read
+of one is blocked, by a read tool or by a shell command that reads or copies files.
+Generated and large files: covers read tools and, because Codex has no read tool, shell reads with
+`cat`, `type` and `Get-Content`. A read with a line range, or a shell read piped into another
+command, passes.
 """
 
 from pathlib import PurePosixPath
 
-from agents_flow.hooks.events import Decision, EventKind, HookEvent, ToolCall, ToolKind
+from agents_flow.hooks.events import Action, Decision, EventKind, HookEvent, ToolCall, ToolKind
+from agents_flow.hooks.guards.secret_paths import is_secret, load_secrets, shell_file_operands
 from agents_flow.hooks.handlers import HookContext
 from agents_flow.hooks.project_paths import absolute, parts, relative
-from agents_flow.hooks.shell_words import operands, pipelines
+from agents_flow.hooks.shell_words import operands, pipelines, program_name
 
 SIZE_CAP_BYTES = 100_000
 LOCKFILES = frozenset(
@@ -21,6 +25,7 @@ GENERATED_FOLDERS = frozenset({"dist", "build", "node_modules", "coverage"})
 SHELL_READERS = frozenset({"cat", "type", "get-content", "gc"})
 RANGE_FLAGS = frozenset({"-totalcount", "-head", "-first", "-tail", "-last"})
 HINT = "Read blocked: {path} is {why}. Search it, or read a line range."
+SECRET_HINT = "Read blocked: {path} is a secret. Do not read it; ask the user for the value you need."
 
 
 def generated(rel: str) -> bool:
@@ -56,16 +61,38 @@ def shell_reads(call: ToolCall) -> list[str]:
     for pipeline in pipelines(call.command):
         stage = pipeline[0]
         flags = {word.lower() for word in stage if word.startswith("-")}
-        if len(pipeline) == 1 and stage[0].lower() in SHELL_READERS and not flags & RANGE_FLAGS:
+        if len(pipeline) == 1 and program_name(stage[0]) in SHELL_READERS and not flags & RANGE_FLAGS:
             paths.extend(operands(stage))
     return paths
 
 
+def secret_refusal(paths: list[str], event: HookEvent, context: HookContext) -> Decision:
+    """Block on the first secret path; allow when there is none."""
+    if not paths:
+        return Decision.allow()
+    secrets = load_secrets(context.root)
+    for path in paths:
+        rel = relative(path, event.cwd, context.root)
+        if is_secret(rel, secrets):
+            return Decision.block(SECRET_HINT.format(path=rel))
+    return Decision.allow()
+
+
+def read_paths(call: ToolCall) -> list[str]:
+    """Paths the call may read: a read tool's paths or a file command's operands."""
+    if call.kind is ToolKind.READ:
+        return list(call.paths)
+    return shell_file_operands(call.command) if call.kind is ToolKind.SHELL else []
+
+
 def guard_reads(event: HookEvent, context: HookContext) -> Decision:
-    """PreToolUse handler: block whole reads of generated or large files."""
+    """PreToolUse handler: block reads of secrets and whole reads of generated or large files."""
     call = event.call
     if event.kind is not EventKind.PRE_TOOL or call is None:
         return Decision.allow()
+    secret = secret_refusal(read_paths(call), event, context)
+    if secret.action is not Action.ALLOW:
+        return secret
     if call.kind is ToolKind.READ and not call.ranged:
         return refusal(list(call.paths), event, context)
     if call.kind is ToolKind.SHELL:

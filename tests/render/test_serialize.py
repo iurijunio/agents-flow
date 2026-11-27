@@ -76,3 +76,7 @@ def test_comment_must_be_one_line():
 
 def test_quoted_wraps_in_double_quotes():
     assert quoted("x") == '"x"'
+
+
+def test_yaml_field_writes_list_of_strings():
+    assert yaml_field("paths", ["db/**", 'a"b']) == ["paths:", '  - "db/**"', '  - "a\\"b"']

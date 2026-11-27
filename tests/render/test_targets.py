@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from agents_flow.definitions.model import SkillDefinition
-from agents_flow.render.targets import RENDERERS, render_all, render_skills
+from agents_flow.definitions.model import PathRule, SkillDefinition
+from agents_flow.render.targets import RENDERERS, render_all, render_rules, render_skills
 
 
 def test_registry_names_the_three_tools():
@@ -45,3 +45,23 @@ def test_render_skills_writes_each_skill_folder_once(tools: list[str], paths: li
 def test_render_skills_rejects_unknown_tool():
     with pytest.raises(KeyError):
         render_skills([make_skill()], ["cursor"])
+
+
+RULE = PathRule("tests", ("tests/**",), "Mirror the code.\n", "source", Path("kit/rules/tests.md"))
+
+
+@pytest.mark.parametrize(
+    ("tools", "paths"),
+    [
+        (["claude"], [".claude/rules/tests.md"]),
+        (["codex", "opencode"], [".agents-flow/rules/tests.md"]),
+        (["opencode", "claude"], [".agents-flow/rules/tests.md", ".claude/rules/tests.md"]),
+    ],
+)
+def test_render_rules_writes_each_rule_once_per_folder(tools: list[str], paths: list[str]):
+    assert [str(file.path) for file in render_rules([RULE], tools)] == paths
+
+
+def test_render_rules_rejects_unknown_tool():
+    with pytest.raises(KeyError):
+        render_rules([RULE], ["cursor"])

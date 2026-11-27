@@ -1,6 +1,33 @@
 # Native permission rules for the decision gate (D2). Neutral source; the installer renders it
 # into each tool's config. Format: "Permission rules format" in docs/design.md.
-format_version = 1
+format_version = 2
+
+# Files no agent reads. Claude and OpenCode deny the read natively; the Codex read guard hook blocks
+# shell reads of them.
+[secrets]
+paths = [".env", ".env.*", "**/*.pem", "**/*.key", "**/id_rsa*", "secrets/**"]
+except = [".env.example"]
+
+# Commands that run without a prompt: git read-only and the skill script launchers. The test and
+# lint commands that the user approved in .agents-flow/config.toml join them at install.
+[safe_commands]
+commands = [
+  "git status", "git diff", "git log", "git show",
+  "python .claude/skills/autonomous/scripts/work.py",
+  "python .claude/skills/clarify/scripts/work.py",
+  "python .claude/skills/prd/scripts/product.py",
+  "python .claude/skills/constitution/scripts/constitution.py",
+  "python .claude/skills/discovery/scripts/repo_map.py",
+  "python .agents/skills/autonomous/scripts/work.py",
+  "python .agents/skills/clarify/scripts/work.py",
+  "python .agents/skills/prd/scripts/product.py",
+  "python .agents/skills/constitution/scripts/constitution.py",
+  "python .agents/skills/discovery/scripts/repo_map.py",
+]
+
+[sandbox]
+mode = "workspace"
+network = false
 
 [[rule]]
 category = "push"

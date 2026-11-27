@@ -45,6 +45,14 @@ def list_field(data: dict, key: str, relative: PurePosixPath) -> list:
     return value
 
 
+def with_owned(data: dict, values: dict, where: str) -> dict:
+    """The object with the kit's `values`; a different value the project set itself is an error."""
+    for key, value in values.items():
+        if key in data and data[key] != value:
+            raise ConfigFileError(f"{where}.{key} is {data[key]!r}; agents-flow sets it to {value!r}")
+    return {**data, **values}
+
+
 def json_file(relative: PurePosixPath, data: dict) -> RenderedFile:
     """The config as indented JSON with a final new line."""
     return RenderedFile(relative, json.dumps(data, indent=2, ensure_ascii=False) + "\n")

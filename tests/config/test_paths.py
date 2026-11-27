@@ -1,4 +1,11 @@
-from agents_flow.config.paths import config_path, find_project_root, hooks_folder, rules_path, state_folder
+from agents_flow.config.paths import (
+    config_path,
+    find_project_root,
+    hooks_folder,
+    path_rules_folder,
+    rules_path,
+    state_folder,
+)
 
 
 def test_root_is_the_nearest_marked_folder(tmp_path):
@@ -23,3 +30,7 @@ def test_paths_inside_the_data_folder(tmp_path):
 def test_vendored_hook_paths(tmp_path):
     assert hooks_folder(tmp_path) == tmp_path / ".agents-flow" / "hooks"
     assert rules_path(tmp_path) == tmp_path / ".agents-flow" / "hooks" / "rules.toml"
+
+
+def test_path_rules_folder(tmp_path):
+    assert path_rules_folder(tmp_path) == tmp_path / ".agents-flow" / "rules"

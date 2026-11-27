@@ -17,7 +17,8 @@ Approved design of the kit. Change a section only after the user approves the ch
   `docs/history.md` and the file is deleted. No per-feature spec folders. Two markers: a
   `Mode: autonomous` line under `## Goal` (the autonomous skill sets it), and a parked task
   `- [!] T<n> … — parked: <reason>` (a task with `DECISION_NEEDED` or 2 failures). Hooks read
-  both, so the state survives a new session.
+  both, so the state survives a new session. Skill scripts make the mechanical edits (task marks,
+  ledger lines, the history line and the delete on close); the planner writes the content.
 - **D4 — Reviewer replaces the global `architecture-reviewer`.** The kit `reviewer` takes over its
   rules (responsibility, folders by subject, layers, coupling, contracts, migrations, swallowed
   errors, duplication, pinned dependencies, English, clean root) plus spec compliance and junk
@@ -102,12 +103,57 @@ carry it into target projects.
   Skills run in the main agent (no `context: fork`).
 - Hooks depend on the skill name `autonomous` (`AUTONOMOUS_SKILL` in
   `agents_flow/hooks/context/work_file.py`). Renaming that skill is a contract change.
+- Marker `{skill_dir}` in the body: the folder of the rendered skill. Claude renders
+  `${CLAUDE_SKILL_DIR}`; Codex and OpenCode render the project-relative path of the skill
+  (`.agents/skills/<name>`).
+- Frontmatter key `scripts` (optional, list of script names from `agents_flow/skill_scripts/`):
+  each name becomes a launcher `scripts/<name>.py` in the rendered skill. Claude also gets
+  `allowed-tools` for those launchers. Optional key `status` (one read-only script command):
+  Claude renders it as `!` injection at the top of the body; Codex and OpenCode render a
+  "Run first: `<command>`" step.
+
+## Skill scripts (contract between `kit/` and `agents_flow/`)
+- Code lives in `agents_flow/skill_scripts/<name>.py`, standard library only, tested like the
+  hooks. The launcher in the skill adds the vendored `.agents-flow/` package to `sys.path` and
+  calls the module's `main`. One source, no copied logic.
+- Scripts: `work` (`status`, `mark`, `park`, `unpark`, `check`, `new`, `close`), `product`
+  (`features`, `set`, `check`), `repo_map`, `constitution` (`check`, `relevant`).
+- Output: `OK` or one fault per line with its fix, at most 60 lines. Exit 0 pass, 1 fault, 2 usage
+  error. Every script has `--help`. A repeated run gives the same result and output. Paths in
+  output use forward slashes; findings carry `file:line`.
+- Scripts write only `docs/work/`, `docs/product.md`, `docs/constitution.md` and
+  `docs/history.md`. `work close` adds the history line and deletes the work file (the D2
+  exception in D3).
+- `work check` and the work file hook share `agents_flow/hooks/context/work_format.py`.
+- `repo_map` replaces the four fact scouts of `discovery`: stack and versions from manifests;
+  test, lint and build commands (manifests, Makefile, CI files); top folders; rule files;
+  migration folders. Found commands become a `.agents-flow/config.toml` proposal for the user.
+- Constitution articles take an optional `— paths: <globs>` suffix. `constitution relevant
+  <files>` prints only the articles whose globs match, plus articles without paths, for planner
+  and reviewer briefs.
+
+## Rule definition format (contract between `kit/` and `agents_flow/`)
+- One file per path-scoped rule: `kit/rules/<name>.md`. TOML frontmatter between `+++` lines,
+  then the Markdown body (at most 40 lines).
+- Frontmatter keys, all required: `name` (`[a-z0-9-]`, equal to the file stem), `paths` (list of
+  globs relative to the project root; only `**`, `*` and `{a,b}` are allowed). Unknown keys are an
+  error.
+- Claude: native `.claude/rules/<name>.md` with YAML `paths` and the body.
+- Codex: hook `context/path_rules` on PreToolUse of `apply_patch` (paths from the patch; edits
+  only) returns the body as `additionalContext`. OpenCode: the same handler on PostToolUse of
+  `read` and `edit` appends the body to the result.
+- Each rule is injected once per session. The injected list resets on SessionStart with source
+  `compact`. The handler also injects constitution articles whose `paths` match the edited file,
+  in all three tools.
+- Kit rules: `work-file` (`docs/work/**`; this text leaves `kit/AGENTS.md`), `migrations`,
+  `tests`.
 
 ## Permission rules format (contract between `kit/` and `agents_flow/`)
 - One file: `kit/permissions/rules.toml`, parsed with `tomllib`. It holds the native `ask`/`deny`
   rules for D2 (D6). The installer renders it into each tool config.
-- Top-level keys: `format_version` (integer, now `1`) and `rule` (array of tables). Unknown keys
-  at any level and an unsupported `format_version` are errors.
+- Top-level keys: `format_version` (integer, now `2`), `rule` (array of tables), and the format 2
+  tables `secrets`, `safe_commands`, `sandbox` (described at the end of this section). Unknown
+  keys at any level and an unsupported `format_version` are errors.
 - Each `[[rule]]`:
   - `category`: `push` | `branch` (also history rewrite) | `dependency` | `delete` | `migration` (includes schema files).
     Required.
@@ -134,6 +180,22 @@ carry it into target projects.
   never drops to a kit `ask`, and `deny` rules stay last in `rules.toml`.
 - Not expressible natively, left to the decision-gate hook: Codex `apply_patch` edits and deletes,
   flags after a Codex prefix, `git -C <dir> push`, wrapper runners, delete scripts.
+- `[secrets]` `paths` (globs) and `except` (globs). Kit list: `.env`, `.env.*`, `**/*.pem`,
+  `**/*.key`, `**/id_rsa*`, `secrets/**`; except `.env.example`. Rendered: Claude
+  `Read(./<glob>)` deny, then each exception as a later `Read(!/<glob>)` deny; OpenCode `read` deny with the exceptions as later `allow`; Codex has no
+  read rule, so `read_guard` blocks shell reads of these paths.
+- `[safe_commands]` `commands` (prefixes, as in `[[rule]]`): git read-only (`git status`,
+  `git diff`, `git log`, `git show`) and the skill script launchers. The test and lint commands in
+  `.agents-flow/config.toml` that the user approved join them at install. Rendered: Claude
+  `allow`; Codex `prefix_rule` with `decision = "allow"`; OpenCode `shell` allow.
+- `[sandbox]` `mode = "workspace"`, `network = false`. Rendered: Claude `sandbox.enabled = true`
+  with `autoAllowBashIfSandboxed = true` (no effect on native Windows) and
+  `permissions.defaultMode = "acceptEdits"`; Codex `sandbox_mode = "workspace-write"`,
+  `approval_policy = "on-request"`, `sandbox_workspace_write.network_access = false` (dotted key)
+  in a marked block at the top of `.codex/config.toml`; OpenCode `external_directory` ask.
+- Not set: `disableBypassPermissionsMode`, network access.
+- With `Mode: autonomous` in the work file, `decision_gate` returns deny with
+  "park this task: <decision>" instead of the native ask, so the run parks the task and goes on.
 
 ## Hook capabilities
 Checked 2026-11-25 against the current docs (Sources: Claude Code hooks, Codex hooks, OpenCode
@@ -222,10 +284,12 @@ Neutral rules the runtime applies:
 
 ## Layout
 - `kit/`: content copied into target projects: `AGENTS.md`, `agents/`, `partials/`, `skills/`,
-  `permissions/` (`rules.toml`, rendered into each tool config by the installer).
+  `rules/` (path-scoped rules), `permissions/` (`rules.toml`, rendered into each tool config by
+  the installer).
 - `agents_flow/`: Python package. Subpackages: `definitions/`, `render/`, `install/`, `config/`
   (`.agents-flow/config.toml`), `permissions/` (`rules.toml` reader), `hooks/` (hook logic; each
-  tool config calls these modules, so hooks are tested like other code).
+  tool config calls these modules, so hooks are tested like other code), `skill_scripts/` (code
+  the skill launchers call).
 - `scripts/`: thin entry points. `tests/`: mirrors `agents_flow/`.
 - `docs/`: this file, `work/` (active stages), `history.md`.
 
@@ -260,7 +324,27 @@ Folders are created by the stage that first uses them.
     validates the work file format.
   - One work file per session. A request outside the active work file becomes a new work file and a
     new session (opened automatically where the tool allows it, else a ready command for the user).
-- Final stage, after the workflow skills: the full installer (dry-run diff, hash manifest, update,
+- Stage 4: done (see `docs/history.md`). Facts from the real runs:
+  - Claude applies project `permissions.allow` only after the user trusts the folder (`claude -p`
+    never shows the trust dialog); `deny` and `ask` apply at once. A secret exception must use the
+    project-root form `Read(!/<glob>)`; `Read(!./<glob>)` carves nothing out.
+  - Codex honors `sandbox_mode` from a trusted project's `.codex/config.toml`; `codex exec`
+    forces `approval: never`, so `approval_policy` was checked only by parse. The hook deny beats
+    the native ask in Claude and Codex.
+  - OpenCode V2 tool results are `{output, content: [{type, text}]}`; the shim appends text to
+    `content`. Its read input field is `path`.
+  - Path rules also reset on PreCompact (OpenCode has no compact source). The line cap is the rule
+    body cap plus its title line.
+  Open items:
+  - A shell write to a migration path (for example `Set-Content db/migrations/0002.sql`) passes
+    the decision gate in every tool; only edit tools are gated.
+  - Neutral package for formats now inside `hooks/` (`path_globs`, `constitution_format`,
+    `work_file`, `work_format`), which `definitions/` and `skill_scripts/` import.
+  - `.agents-flow/hooks/` also holds `skill_scripts/`; rename the folder or document it.
+  - One module for the literal test pattern (`skill_scripts/repo/proposal.py` writes it,
+    `install/approved_commands.py` reads it back); one module for doc paths.
+  - `[safe_commands]` lists the launchers by hand; the installer could generate them.
+- Final stage, after stage 4: the full installer (dry-run diff, hash manifest, update,
   uninstall, model offer, `AGENTS.md` marker merge, git pre-commit hook, `quality_gate.py` port).
   Stage 2 ships only a dev install into a scratch project, to test hooks in each real tool.
   Install facts from stage 2 real runs:
@@ -285,6 +369,15 @@ Folders are created by the stage that first uses them.
 - Claude Code permission rules: https://code.claude.com/docs/en/permissions
 - Codex rules (execpolicy): https://learn.chatgpt.com/docs/agent-configuration/rules
 - OpenCode permissions: https://opencode.ai/docs/permissions/
+- Claude Code rules (`.claude/rules/`, `paths`): https://code.claude.com/docs/en/memory
+- Claude Code settings and sandbox: https://code.claude.com/docs/en/settings,
+  https://code.claude.com/docs/en/settings-reference, https://code.claude.com/docs/en/sandboxing
+- Codex sandbox and approval: https://learn.chatgpt.com/docs/codex/sandboxing,
+  https://learn.chatgpt.com/docs/codex/permissions, https://learn.chatgpt.com/docs/codex/windows/windows-sandbox,
+  https://learn.chatgpt.com/docs/config-file/config-reference
+- OpenCode rules and config: https://opencode.ai/docs/rules/, https://opencode.ai/docs/config/
+- Skill scripts practice: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices,
+  https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills
 - Controlled English: https://www.asd-ste100.org/
 - Claude Code hooks reference: https://code.claude.com/docs/en/hooks
 - Codex hooks: https://learn.chatgpt.com/docs/hooks (redirect from https://developers.openai.com/codex/hooks)

@@ -8,6 +8,7 @@ import argparse
 import json
 import logging
 import sys
+from dataclasses import replace
 from typing import BinaryIO
 
 from agents_flow.config.model import ConfigError
@@ -17,7 +18,7 @@ from agents_flow.hooks.adapters.contract import Adapter, HookOutput, PayloadErro
 from agents_flow.hooks.adapters.registry import ADAPTERS
 from agents_flow.hooks.events import HookEvent
 from agents_flow.hooks.fallback import degrade
-from agents_flow.hooks.handlers import HandlerMap, HookContext, dispatch
+from agents_flow.hooks.handlers import HandlerMap, HookContext, dispatch, remember_delivered
 from agents_flow.hooks.registry import HANDLERS
 from agents_flow.hooks.state import SessionState
 
@@ -31,18 +32,19 @@ def load_context(event: HookEvent) -> HookContext:
 
 
 def handle(adapter: Adapter, event: HookEvent, payload: dict, handlers: HandlerMap = HANDLERS) -> HookOutput:
-    """Dispatch the event, save the state, and render what the tool can express."""
+    """Dispatch the event, degrade it to what the tool can express, save the state, render it."""
     try:
         context = load_context(event)
     except ConfigError as error:
         LOGGER.warning("agents-flow: config ignored, hook allows the call: %s", error)
         return HookOutput()
     decision = dispatch(event, context, handlers)
+    decision = degrade(event, decision, adapter.supported.get(event.kind, frozenset()))
+    remember_delivered(decision, context.state)
     try:
         context.state.save()
     except OSError as error:
         LOGGER.warning("agents-flow: hook state not saved: %s", error)
-    decision = degrade(event, decision, adapter.supported.get(event.kind, frozenset()))
     return adapter.render(event, decision, payload)
 
 
@@ -57,7 +59,7 @@ def run(tool: str, raw: bytes, handlers: HandlerMap = HANDLERS) -> HookOutput:
         return HookOutput()
     if event is None:
         return HookOutput()
-    return handle(adapter, event, payload, handlers)
+    return handle(adapter, replace(event, tool=tool), payload, handlers)
 
 
 def main(argv: list[str] | None = None, stdin: BinaryIO | None = None, stdout: BinaryIO | None = None) -> int:

@@ -57,11 +57,20 @@ def run_handler(handler: Handler, event: HookEvent, context: HookContext) -> Dec
 
 
 def combine(decisions: list[Decision]) -> Decision:
-    """Keep the most severe decision. Injected texts join when inject is the most severe."""
+    """Keep the most severe decision. Injected texts and their `remember` pairs join when inject wins."""
     strongest = max(decisions, key=lambda decision: SEVERITY[decision.action], default=Decision.allow())
     if strongest.action is not Action.INJECT:
         return strongest
-    return Decision.inject("\n\n".join(d.text for d in decisions if d.action is Action.INJECT))
+    injects = [decision for decision in decisions if decision.action is Action.INJECT]
+    remember = tuple(pair for decision in injects for pair in decision.remember)
+    return Decision.inject("\n\n".join(decision.text for decision in injects), remember)
+
+
+def remember_delivered(decision: Decision, state: SessionState) -> None:
+    """Set the decision's `remember` pairs in the state when its injection reaches the agent."""
+    if decision.action is Action.INJECT:
+        for key, value in decision.remember:
+            state.set(key, value)
 
 
 def dispatch(event: HookEvent, context: HookContext, handlers: HandlerMap) -> Decision:

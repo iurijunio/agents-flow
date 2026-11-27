@@ -1,8 +1,13 @@
+import json
+
 import pytest
 
 from agents_flow.config.model import Config
 from agents_flow.hooks.events import Action, EventKind, ToolCall, ToolKind
+from agents_flow.hooks.guards import HANDLERS as GUARD_HANDLERS
 from agents_flow.hooks.guards.decision_gate import gate_decisions
+from agents_flow.hooks.runner import run
+from tests.hooks.context.work_text import WORK, write_work
 from tests.hooks.hook_context import make_context, make_event
 
 
@@ -124,3 +129,35 @@ def test_missing_rules_keep_the_shell_only_checks(tmp_path, rules, caplog):
     assert gate_decisions(shell(tmp_path, "npm install x"), context).action is Action.ALLOW
     assert gate_decisions(shell(tmp_path, "npx tool"), context).action is Action.ASK
     assert "permission rules ignored" in caplog.text
+
+
+def autonomous_work(root):
+    write_work(root, text=WORK.replace("## Goal\n", "## Goal\nMode: autonomous\n"))
+
+
+def test_autonomous_run_denies_with_park_text(tmp_path):
+    autonomous_work(tmp_path)
+    decision = gate_decisions(shell(tmp_path, "git push origin main"), make_context(tmp_path))
+    assert decision.action is Action.BLOCK
+    assert "park this task: git push" in decision.text
+
+
+def test_autonomous_claude_push_gets_deny_not_ask(tmp_path):
+    (tmp_path / ".git").mkdir()
+    autonomous_work(tmp_path)
+    payload = {"session_id": "s1", "cwd": str(tmp_path), "hook_event_name": "PreToolUse"}
+    payload |= {"tool_name": "Bash", "tool_input": {"command": "git push"}}
+    output = run("claude", json.dumps(payload).encode("utf-8"), GUARD_HANDLERS)
+    body = json.loads(output.stdout)["hookSpecificOutput"]
+    assert body["permissionDecision"] == "deny"
+    assert "park this task" in body["permissionDecisionReason"]
+
+
+def test_autonomous_run_allows_other_commands(tmp_path):
+    autonomous_work(tmp_path)
+    assert gate_decisions(shell(tmp_path, "git status"), make_context(tmp_path)).action is Action.ALLOW
+
+
+def test_interactive_work_file_still_asks(tmp_path):
+    write_work(tmp_path)
+    assert gate_decisions(shell(tmp_path, "git push"), make_context(tmp_path)).action is Action.ASK

@@ -2,7 +2,7 @@ from pathlib import Path
 
 from agents_flow.config.model import Config
 from agents_flow.hooks.events import Action, Decision, EventKind
-from agents_flow.hooks.handlers import HookContext, combine, dispatch, merge_maps
+from agents_flow.hooks.handlers import HookContext, combine, dispatch, merge_maps, remember_delivered
 from agents_flow.hooks.state import SessionState
 
 
@@ -46,3 +46,20 @@ def test_broken_handler_allows_and_logs(tmp_path, shell_event, caplog):
 def test_merge_maps_keeps_map_order():
     joined = merge_maps({EventKind.STOP: (note,)}, {EventKind.STOP: (block,), EventKind.PROMPT: (note,)})
     assert joined == {EventKind.STOP: (note, block), EventKind.PROMPT: (note,)}
+
+
+def test_combine_joins_remember_pairs_of_injects():
+    decisions = [Decision.inject("a", (("x", 1),)), Decision.inject("b", (("y", 2),))]
+    assert combine(decisions).remember == (("x", 1), ("y", 2))
+
+
+def test_remember_is_dropped_when_a_stronger_decision_wins():
+    assert combine([Decision.inject("a", (("x", 1),)), Decision.block("no")]).remember == ()
+
+
+def test_remember_delivered_sets_state_only_for_inject(tmp_path):
+    state = SessionState.load(tmp_path, "s1")
+    remember_delivered(Decision(Action.ALLOW, remember=(("x", 1),)), state)
+    assert state.get("x") is None
+    remember_delivered(Decision.inject("a", (("x", 1),)), state)
+    assert state.get("x") == 1

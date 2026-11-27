@@ -11,7 +11,7 @@ from agents_flow.config.paths import rules_path
 from agents_flow.hooks.events import EventKind, HookEvent, ToolCall, ToolKind
 
 PAYLOADS = Path(__file__).parent.parent / "fixtures" / "hooks"
-RULES_FIXTURE = Path(__file__).parent.parent / "fixtures" / "permissions" / "rules.toml"
+RULES_FIXTURE = PAYLOADS / "rules.toml"
 
 
 @pytest.fixture

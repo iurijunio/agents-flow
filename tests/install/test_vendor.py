@@ -46,7 +46,8 @@ def test_vendored_modules_follow_imports_out_of_the_root_packages():
     names = relative_names(vendored_modules(SOURCE))
     assert {"hooks/runner.py", "config/store.py", "permissions/rules.py", "render/serialize.py"} <= names
     assert "cli.py" not in names
-    assert not any(name.startswith(("install/", "definitions/")) for name in names)
+    assert "skill_scripts/work.py" in names
+    assert not any(name.startswith(("install/", "render/targets")) for name in names)
 
 
 def test_vendor_files_add_the_entry_script_and_rules():

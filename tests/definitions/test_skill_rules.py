@@ -32,3 +32,23 @@ def test_validate_checks_description_and_partials(tmp_path: Path):
     issues = validate_skill_fields(fields, "prd", tmp_path)
     assert issues[0] == "description: must be a non-empty string"
     assert issues[1].startswith("partials: 'missing' has no file")
+
+
+def test_validate_accepts_scripts_and_status(tmp_path: Path):
+    fields = {
+        "name": "prd",
+        "description": "Write the PRD.",
+        "partials": [],
+        "scripts": ["work"],
+        "status": "python {skill_dir}/scripts/work.py status",
+    }
+    assert validate_skill_fields(fields, "prd", tmp_path) == []
+
+
+def test_validate_reports_bad_scripts_and_unlisted_status(tmp_path: Path):
+    fields = {"name": "prd", "description": "Write.", "partials": [], "scripts": ["Bad"]}
+    fields["status"] = "python {skill_dir}/scripts/work.py status"
+    assert validate_skill_fields(fields, "prd", tmp_path) == [
+        "scripts: 'Bad' is not a valid script name ([a-z][a-z0-9_]*)",
+        "status: script 'work' is not listed in scripts",
+    ]

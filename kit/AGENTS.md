@@ -47,15 +47,8 @@ Say the size class in one line. The user may correct it. If two classes match, u
 - Build: one `implementer` brief per task, in task order. Check: `verifier`, then `reviewer`. Deliver.
 - `autonomous` (only when the user asks, after the approval): run all tasks, ask parked questions last.
 - Each skill holds its procedure. Load the skill when its step starts.
-
-## Work file
-- The active work is `docs/work/<id>-<slug>.md`: goal, decisions, Gherkin acceptance, tasks,
-  ledger. In a new session, read it first.
-- After each task, mark it done (`- [x]`) or parked (`- [!] ... — parked: <reason>`) and add one
-  ledger line. These status edits are yours; other changes go through `planner`.
-- When the work is done, add one line to `docs/history.md`. End the line with the work file name:
-  `<date> <summary> — <id>-<slug>.md`. Then delete the work file.
-- Keep one work file per session. Put a request outside it in a new work file and a new session.
+- The active work file is `docs/work/<id>-<slug>.md`. The `work-file` rule loads when you touch
+  `docs/work/`; it says how to mark, park and close tasks with the `work` script.
 
 ## Delegation brief
 Use this format for every brief to a subagent. Write it in controlled English: short sentences,

@@ -1,7 +1,9 @@
-"""Vendored hook code: `agents_flow/hooks`, `agents_flow/config` and every module they import.
+"""Vendored code: `agents_flow/hooks`, `agents_flow/config`, `agents_flow/skill_scripts` and every
+module they import.
 
-The copy lives in `.agents-flow/hooks/` with a tiny entry script and the permission rules the
-decision gate reads. It needs only Python 3 with the standard library.
+The copy lives in `.agents-flow/hooks/` with a tiny hook entry script and the permission rules the
+hooks read; the skill launchers import `agents_flow.skill_scripts` from it. It needs only Python 3
+with the standard library.
 """
 
 import ast
@@ -11,7 +13,7 @@ from agents_flow.config.paths import DATA_FOLDER, HOOKS_FOLDER, RULES_FILE
 from agents_flow.render.rendered import RenderedFile
 
 PACKAGE = "agents_flow"
-ROOT_PACKAGES = ("hooks", "config")
+ROOT_PACKAGES = ("hooks", "config", "skill_scripts")
 HOOKS_DIR = PurePosixPath(DATA_FOLDER, HOOKS_FOLDER)
 ENTRY_SCRIPT = HOOKS_DIR / "run.py"
 RULES_COPY = HOOKS_DIR / RULES_FILE

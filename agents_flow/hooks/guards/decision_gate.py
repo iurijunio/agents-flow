@@ -7,6 +7,8 @@ Edits (including Codex `apply_patch`) ask for a delete, a file under a migration
 `contract_paths` match.
 Sole exception: deleting a finished work file, one whose file name is a whole word in the
 history file (a history line ends with it, for example `stage-2-hooks-installer.md`; D3).
+With `Mode: autonomous` in an active work file, the call is denied with "park this task" instead,
+so no native prompt stops the run: the run parks the task and goes on.
 """
 
 import logging
@@ -14,6 +16,7 @@ import re
 from fnmatch import fnmatch
 
 from agents_flow.config.paths import rules_path
+from agents_flow.hooks.context.work_file import active_work_files, is_autonomous, read_work_lines
 from agents_flow.hooks.events import Decision, EventKind, HookEvent, ToolCall, ToolKind
 from agents_flow.hooks.guards.d2_commands import DELETE, CommandRules, command_rules, findings
 from agents_flow.hooks.handlers import HookContext
@@ -26,6 +29,10 @@ WORK_FOLDER = "docs/work/"
 HISTORY_FILE = "docs/history.md"
 MIGRATION_FOLDERS = frozenset({"migrations", "migration", "migrate"})
 TEXT = "DECISION_NEEDED: {what}. Return DECISION_NEEDED to the user; do not work around this check."
+PARK_TEXT = (
+    "DECISION_NEEDED: {what}. Autonomous run: park this task: {what}. "
+    "Mark the task parked with this reason and go on with the next task."
+)
 
 
 def finished_work_file(path: str, context: HookContext, event: HookEvent) -> bool:
@@ -96,4 +103,17 @@ def gate_decisions(event: HookEvent, context: HookContext) -> Decision:
         reason = edit_reason(call, context, event)
     else:
         reason = ""
-    return Decision.ask(TEXT.format(what=reason)) if reason else Decision.allow()
+    if not reason:
+        return Decision.allow()
+    if autonomous_run(context):
+        return Decision.block(PARK_TEXT.format(what=reason))
+    return Decision.ask(TEXT.format(what=reason))
+
+
+def autonomous_run(context: HookContext) -> bool:
+    """True when an active work file has the `Mode: autonomous` line."""
+    for path in active_work_files(context.root):
+        lines = read_work_lines(path)
+        if lines is not None and is_autonomous(lines):
+            return True
+    return False

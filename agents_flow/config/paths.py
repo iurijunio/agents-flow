@@ -7,6 +7,7 @@ CONFIG_FILE = "config.toml"
 STATE_FOLDER = "state"
 HOOKS_FOLDER = "hooks"
 RULES_FILE = "rules.toml"
+PATH_RULES_FOLDER = "rules"
 ROOT_MARKERS = (DATA_FOLDER, ".git")
 
 
@@ -37,3 +38,8 @@ def hooks_folder(root: Path) -> Path:
 def rules_path(root: Path) -> Path:
     """Vendored copy of the permission rules that the decision gate reads."""
     return hooks_folder(root) / RULES_FILE
+
+
+def path_rules_folder(root: Path) -> Path:
+    """Folder of the path-scoped rule sources that the `context/path_rules` hook reads."""
+    return root / DATA_FOLDER / PATH_RULES_FOLDER

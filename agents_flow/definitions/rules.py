@@ -11,10 +11,12 @@ MAX_DESCRIPTION_LENGTH = 1024
 AGENT_KEYS = ("name", "description", "tier", "access", "partials")
 
 
-def check_keys(fields: dict[str, object], required: tuple[str, ...]) -> list[str]:
-    """Report missing required keys and unknown keys."""
+def check_keys(
+    fields: dict[str, object], required: tuple[str, ...], optional: tuple[str, ...] = ()
+) -> list[str]:
+    """Report missing required keys and keys that are neither required nor optional."""
     issues = [f"{key}: required key is missing" for key in required if key not in fields]
-    unknown = sorted(set(fields) - set(required))
+    unknown = sorted(set(fields) - set(required) - set(optional))
     return issues + [f"{key}: unknown key" for key in unknown]
 
 

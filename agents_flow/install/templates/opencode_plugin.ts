@@ -42,8 +42,19 @@ function runHook(directory: string, payload: Record<string, unknown>): Promise<R
   })
 }
 
+// A tool result is a string, `{output: string}`, or (real V2 runs) `{output, content: [{type, text}]}`,
+// where `content` is what the model sees.
+type TextPart = { type?: unknown; text?: unknown }
+
+function textParts(result: unknown): TextPart[] | undefined {
+  const content = (result as { content?: unknown } | null)?.content
+  return Array.isArray(content) && content.length > 0 ? (content as TextPart[]) : undefined
+}
+
 function resultText(result: unknown): string {
   if (typeof result === "string") return result
+  const parts = textParts(result)
+  if (parts) return parts.map((part) => (typeof part.text === "string" ? part.text : "")).join("\n")
   const output = (result as { output?: unknown } | null)?.output
   if (typeof output === "string") return output
   return result === undefined || result === null ? "" : JSON.stringify(result)
@@ -51,6 +62,8 @@ function resultText(result: unknown): string {
 
 function withText(result: unknown, text: string): unknown {
   const output = (result as { output?: unknown } | null)?.output
+  const outputText = typeof output === "string" ? { output: text } : {}
+  if (textParts(result)) return { ...(result as object), ...outputText, content: [{ type: "text", text }] }
   return typeof output === "string" ? { ...(result as object), output: text } : text
 }
 

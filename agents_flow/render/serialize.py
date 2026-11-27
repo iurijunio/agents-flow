@@ -19,7 +19,7 @@ NAMED_ESCAPES = {
 }
 UNSAFE_CATEGORIES = frozenset({"Cc", "Cf", "Co", "Cn"})
 BMP_MAX = 0xFFFF
-YamlValue = str | list[dict[str, str]]
+YamlValue = str | list[str] | list[dict[str, str]]
 
 
 def escape_char(char: str, keep: frozenset[str]) -> str:
@@ -62,11 +62,14 @@ def checked_comment(comment: str) -> str:
 
 
 def yaml_field(key: str, value: YamlValue) -> list[str]:
-    """Write a string field, or a list of string mappings in block style."""
+    """Write a string field, or a list of strings or of string mappings in block style."""
     if isinstance(value, str):
         return [f"{checked_key(key)}: {quoted(value)}"]
     lines = [f"{checked_key(key)}:"]
     for item in value:
+        if isinstance(item, str):
+            lines.append(f"  - {quoted(item)}")
+            continue
         prefix = "  - "
         for item_key, item_value in item.items():
             lines.append(f"{prefix}{checked_key(item_key)}: {quoted(item_value)}")
@@ -95,9 +98,14 @@ def html_comment(comment: str) -> str:
     return f"<!-- {checked_comment(comment)} -->"
 
 
+def hash_comment(comment: str) -> str:
+    """Write a one-line `#` comment (TOML, YAML and Python)."""
+    return f"# {checked_comment(comment)}"
+
+
 def toml_comment(comment: str) -> str:
     """Write a one-line TOML comment."""
-    return f"# {checked_comment(comment)}"
+    return hash_comment(comment)
 
 
 def toml_field(key: str, value: str | bool) -> str:

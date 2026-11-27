@@ -2,22 +2,15 @@
 
 from pathlib import Path, PurePosixPath
 
-from agents_flow.definitions.loader import PARTIALS_FOLDER, compose_body, read_raw, read_text
+from agents_flow.definitions.loader import PARTIALS_FOLDER, compose_body, read_raw, read_text, read_unchanged
 from agents_flow.definitions.model import DefinitionError, SkillDefinition, SkillFile
 from agents_flow.definitions.rules import partial_path
+from agents_flow.definitions.script_commands import SCRIPTS_FOLDER
 from agents_flow.definitions.skill_rules import validate_skill_fields
 
 SKILLS_FOLDER = "skills"
 SKILL_FILE = "SKILL.md"
 SKIPPED_NAMES = frozenset({"__pycache__", "Thumbs.db"})
-
-
-def read_unchanged(path: Path) -> str:
-    """Read a UTF-8 file keeping its line endings and BOM. Raise DefinitionError naming the file."""
-    try:
-        return path.read_bytes().decode("utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        raise DefinitionError([f"{path}: {error}"]) from error
 
 
 def is_skipped(path: Path, folder: Path) -> bool:
@@ -45,6 +38,18 @@ def extra_files(folder: Path) -> tuple[SkillFile, ...]:
     )
 
 
+def check_launcher_paths(path: Path, scripts: tuple[str, ...], files: tuple[SkillFile, ...]) -> None:
+    """Raise DefinitionError when a kit file sits where a generated launcher goes."""
+    taken = {PurePosixPath(SCRIPTS_FOLDER, f"{name}.py") for name in scripts}
+    clashes = [
+        f"{path}: {file.path} clashes with the launcher of a listed script"
+        for file in files
+        if file.path in taken
+    ]
+    if clashes:
+        raise DefinitionError(clashes)
+
+
 def load_skill(folder: Path, partials_dir: Path) -> SkillDefinition:
     """Load one skill folder. Raise DefinitionError with every issue found."""
     path = folder / SKILL_FILE
@@ -56,13 +61,17 @@ def load_skill(folder: Path, partials_dir: Path) -> SkillDefinition:
         raise DefinitionError([f"{path}: {issue}" for issue in issues])
     partials = tuple(raw.fields["partials"])
     texts = [read_text(partial_path(partials_dir, name)) for name in partials]
+    scripts, files = tuple(raw.fields.get("scripts", ())), extra_files(folder)
+    check_launcher_paths(path, scripts, files)
     return SkillDefinition(
         name=raw.fields["name"],
         description=raw.fields["description"],
         partials=partials,
         body=compose_body(raw.body, texts),
-        files=extra_files(folder),
+        files=files,
         source=path,
+        scripts=scripts,
+        status=raw.fields.get("status"),
     )
 
 

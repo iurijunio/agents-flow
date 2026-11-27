@@ -1,7 +1,11 @@
+import json
+
 import pytest
 
 from agents_flow.hooks.events import Action, EventKind, ToolCall, ToolKind
+from agents_flow.hooks.guards import HANDLERS as GUARD_HANDLERS
 from agents_flow.hooks.guards.read_guard import SIZE_CAP_BYTES, generated, guard_reads
+from agents_flow.hooks.runner import run
 from tests.hooks.hook_context import make_context, make_event
 
 
@@ -57,3 +61,42 @@ def test_large_file_is_blocked(tmp_path):
 )
 def test_shell_reads(tmp_path, command, action):
     assert guard_reads(shell(tmp_path, command), make_context(tmp_path)).action is action
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat .env",
+        "cat .env | grep KEY",
+        "Get-Content -Path .env.local -TotalCount 3",
+        "head -n 2 secrets/db.txt",
+        r"type certs\server.pem",
+        "grep TOKEN .env",
+        "cp .env /tmp/x",
+        "cat ~/.ssh/id_rsa",
+    ],
+)
+def test_shell_read_of_a_secret_is_blocked(tmp_path, vendored_rules, command):
+    decision = guard_reads(shell(tmp_path, command), make_context(tmp_path))
+    assert decision.action is Action.BLOCK
+    assert "is a secret" in decision.text
+
+
+@pytest.mark.parametrize("command", ["cat .env.example", "ls .env", "git status", "cat src/app.py"])
+def test_other_shell_commands_pass(tmp_path, vendored_rules, command):
+    assert guard_reads(shell(tmp_path, command), make_context(tmp_path)).action is Action.ALLOW
+
+
+def test_read_tool_of_a_secret_is_blocked_even_ranged(tmp_path, vendored_rules):
+    assert guard_reads(read(tmp_path, ".env", ranged=True), make_context(tmp_path)).action is Action.BLOCK
+
+
+def test_codex_cat_env_is_blocked(tmp_path, vendored_rules, payload):
+    raw = payload("codex", "pre_tool_bash") | {"cwd": str(tmp_path), "tool_input": {"command": "cat .env"}}
+    output = run("codex", json.dumps(raw).encode("utf-8"), GUARD_HANDLERS)
+    assert json.loads(output.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_missing_rules_leave_no_secrets(tmp_path, caplog):
+    assert guard_reads(shell(tmp_path, "cat .env"), make_context(tmp_path)).action is Action.ALLOW
+    assert "no secret paths" in caplog.text

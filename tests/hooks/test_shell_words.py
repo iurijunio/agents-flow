@@ -1,6 +1,14 @@
 import pytest
 
-from agents_flow.hooks.shell_words import command_words, normalized, operands, pipelines, stages, words
+from agents_flow.hooks.shell_words import (
+    command_words,
+    normalized,
+    operands,
+    pipelines,
+    program_name,
+    stages,
+    words,
+)
 
 
 def test_words_keep_backslashes_and_drop_quotes():
@@ -37,3 +45,7 @@ def test_operands_skip_flags(stage, skip, expected):
 
 def test_normalized_collapses_white_space():
     assert normalized("  pytest   -q\n tests ") == "pytest -q tests"
+
+
+def test_program_name_ignores_case_and_exe():
+    assert program_name("Get-Content.EXE") == "get-content"

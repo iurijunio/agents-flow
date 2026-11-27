@@ -1,5 +1,16 @@
-# Test rules in the kit format; tests never read kit/.
-format_version = 1
+# Hook test rules in the kit format 2; tests never read kit/.
+format_version = 2
+
+[secrets]
+paths = [".env", ".env.*", "**/*.pem", "**/*.key", "**/id_rsa*", "secrets/**"]
+except = [".env.example"]
+
+[safe_commands]
+commands = ["git status", "git diff", "python .claude/skills/work/scripts/work.py"]
+
+[sandbox]
+mode = "workspace"
+network = false
 
 [[rule]]
 category = "push"

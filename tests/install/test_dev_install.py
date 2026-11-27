@@ -1,10 +1,9 @@
 import json
-import shutil
+import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
-
-import pytest
 
 from agents_flow.cli import main
 from agents_flow.config.paths import state_folder
@@ -17,29 +16,11 @@ from agents_flow.install.dev_install import (
 )
 from agents_flow.install.vendor import ENTRY_SCRIPT
 from agents_flow.render.targets import RENDERERS
-from tests.conftest import FIXTURE_KIT
-from tests.hooks.conftest import PAYLOADS, RULES_FIXTURE
+from tests.hooks.conftest import PAYLOADS
 
-
-@pytest.fixture
-def kit(tmp_path: Path) -> Path:
-    """The fixture kit plus the fixture permission rules."""
-    folder = tmp_path / "kit"
-    shutil.copytree(FIXTURE_KIT, folder)
-    (folder / "permissions").mkdir()
-    shutil.copyfile(RULES_FIXTURE, folder / "permissions" / "rules.toml")
-    return folder
-
-
-@pytest.fixture
-def target(tmp_path: Path, kit: Path) -> Path:
-    """A scratch project after a dev install for every tool."""
-    folder = tmp_path / "project"
-    folder.mkdir()
-    assert (
-        main(["--kit", str(kit), "--target", str(folder), "--dev-install", "--python", sys.executable]) == 0
-    )
-    return folder
+LINT_CONFIG = (
+    "format_version = 1\ntest_patterns = ['\\bmake\\ test\\b']\n\n[lint]\npy = \"ruff check {path}\"\n"
+)
 
 
 def run_hook(target: Path, tool: str, payload: dict) -> str:
@@ -134,3 +115,77 @@ def test_every_renderer_has_a_config_writer():
 def test_targets_inside_the_source_repository_are_detected(tmp_path: Path):
     assert is_inside_source(package_folder().parent / "scratch")
     assert not is_inside_source(tmp_path)
+
+
+def opencode_effect(permissions: list[dict], action: str, path: str) -> str:
+    """The effect of the last matching rule, as OpenCode applies it (`*` and `?` only)."""
+    effect = "none"
+    for rule in permissions:
+        pattern = "".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in rule["resource"])
+        if rule["action"] == action and re.fullmatch(pattern, path):
+            effect = rule["effect"]
+    return effect
+
+
+def test_secrets_are_denied_and_the_example_stays_readable(target: Path):
+    claude = json.loads((target / ".claude/settings.json").read_text(encoding="utf-8"))
+    deny = claude["permissions"]["deny"]
+    assert "Read(./.env)" in deny
+    assert deny.index("Read(./.env.*)") < deny.index("Read(!/.env.example)")
+    opencode = json.loads((target / "opencode.json").read_text(encoding="utf-8"))["permissions"]
+    assert opencode_effect(opencode, "read", ".env") == "deny"
+    assert opencode_effect(opencode, "read", f"{target.as_posix()}/.env.local") == "deny"
+    assert opencode_effect(opencode, "read", "config/tls/server.pem") == "deny"
+    assert opencode_effect(opencode, "read", ".env.example") == "allow"
+    assert opencode_effect(opencode, "read", f"{target.as_posix()}/.env.example") == "allow"
+
+
+def test_sandbox_config_in_every_tool(target: Path):
+    codex = tomllib.loads((target / ".codex/config.toml").read_text(encoding="utf-8"))
+    assert codex["sandbox_mode"] == "workspace-write"
+    assert codex["approval_policy"] == "on-request"
+    assert codex["sandbox_workspace_write"] == {"network_access": False}
+    claude = json.loads((target / ".claude/settings.json").read_text(encoding="utf-8"))
+    assert claude["permissions"]["defaultMode"] == "acceptEdits"
+    assert claude["sandbox"] == {"enabled": True, "autoAllowBashIfSandboxed": True}
+    opencode = json.loads((target / "opencode.json").read_text(encoding="utf-8"))["permissions"]
+    assert opencode_effect(opencode, "external_directory", "C:/other/*") == "ask"
+
+
+def test_config_files_are_utf8_without_bom(target: Path):
+    for relative in (".claude/settings.json", "opencode.json", ".codex/config.toml", ".codex/hooks.json"):
+        assert not (target / relative).read_bytes().startswith(b"\xef\xbb\xbf"), relative
+
+
+def test_approved_test_and_lint_commands_join_the_safe_commands(tmp_path: Path, kit: Path):
+    project = tmp_path / "linted"
+    (project / ".agents-flow").mkdir(parents=True)
+    (project / ".agents-flow/config.toml").write_text(LINT_CONFIG, encoding="utf-8")
+    assert main(["--kit", str(kit), "--target", str(project), "--dev-install"]) == 0
+    claude = json.loads((project / ".claude/settings.json").read_text(encoding="utf-8"))
+    assert {"Bash(git status *)", "Bash(make test *)", "Bash(ruff check *)"} <= set(
+        claude["permissions"]["allow"]
+    )
+    rules = (project / ".codex/rules/agents-flow.rules").read_text(encoding="utf-8")
+    assert 'pattern = ["ruff", "check"],\n    decision = "allow",' in rules
+
+
+def test_bad_project_config_fails_the_install(tmp_path: Path, kit: Path, capsys):
+    project = tmp_path / "broken"
+    (project / ".agents-flow").mkdir(parents=True)
+    (project / ".agents-flow/config.toml").write_text("format_version = 9\n", encoding="utf-8")
+    assert main(["--kit", str(kit), "--target", str(project), "--dev-install"]) == 1
+    assert "format_version 9 is not supported" in capsys.readouterr().err
+
+
+def test_skill_launcher_runs_the_vendored_script(target: Path):
+    for skills in (".claude/skills", ".agents/skills"):
+        result = subprocess.run(
+            [sys.executable, "-E", "-s", f"{skills}/tracker/scripts/work.py", "--help"],
+            cwd=target,
+            capture_output=True,
+            check=False,
+            timeout=60,
+        )
+        assert result.returncode == 0, result.stderr.decode("utf-8")
+    assert (target / ".agents-flow/rules/migrations.md").is_file()

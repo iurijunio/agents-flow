@@ -1,4 +1,4 @@
-"""Command line: render a kit's agents and skills into a target project, or dev-install the kit."""
+"""Command line: render a kit's agents, skills and path rules into a project, or dev-install the kit."""
 
 import argparse
 import sys
@@ -6,6 +6,7 @@ from pathlib import Path
 
 from agents_flow.definitions.loader import load_kit
 from agents_flow.definitions.model import DefinitionError
+from agents_flow.definitions.path_rule_loader import load_path_rules
 from agents_flow.definitions.skill_loader import load_skills
 from agents_flow.install.dev_install import DevInstall, default_python, dev_install_files, is_inside_source
 from agents_flow.install.instructions import InstructionsError, skip_notice
@@ -13,7 +14,7 @@ from agents_flow.install.tool_config.json_files import ConfigFileError
 from agents_flow.install.writer import write_files
 from agents_flow.permissions.rules import RulesError
 from agents_flow.render.rendered import RenderedFile
-from agents_flow.render.targets import RENDERERS, render_all, render_skills
+from agents_flow.render.targets import RENDERERS, render_all, render_rules, render_skills
 
 EXIT_INVALID = 1
 
@@ -30,7 +31,9 @@ def parse_tools(text: str) -> tuple[str, ...]:
 def build_parser() -> argparse.ArgumentParser:
     """Arguments: --kit, --target, --tools, --dev-install, --python."""
     parser = argparse.ArgumentParser(description="Render agents-flow agents and skills.")
-    parser.add_argument("--kit", type=Path, required=True, help="kit folder (agents/, partials/, skills/)")
+    parser.add_argument(
+        "--kit", type=Path, required=True, help="kit folder (agents/, partials/, skills/, rules/)"
+    )
     parser.add_argument("--target", type=Path, required=True, help="project folder to write into")
     parser.add_argument(
         "--tools",
@@ -58,9 +61,10 @@ def report(title: str, issues: list[str]) -> int:
 
 
 def kit_files(kit: Path, tools: tuple[str, ...]) -> list[RenderedFile]:
-    """Rendered agents, then rendered skills. Raise one DefinitionError with agent and skill issues."""
+    """Rendered agents, skills and path rules. Raise one DefinitionError with every issue."""
     files, issues = [], []
-    for load, render in ((load_kit, render_all), (load_skills, render_skills)):
+    steps = ((load_kit, render_all), (load_skills, render_skills), (load_path_rules, render_rules))
+    for load, render in steps:
         try:
             files += render(load(kit), tools)
         except DefinitionError as error:

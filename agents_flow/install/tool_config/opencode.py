@@ -2,7 +2,9 @@
 
 OpenCode applies the last matching rule, so the list is: the project's own rules, the kit rules,
 then the project's `deny` rules again; a project `deny` never drops to a kit `ask`. Kit rules
-from an earlier install are removed first, so a second install gives the same file.
+from an earlier install are removed first, so a second install gives the same file. The kit block
+runs from broad to strict: `external_directory` ask, safe command `shell` allows, secret `read`
+denies, their exceptions as `read` allows, then the D2 rules.
 The shim (`templates/opencode_plugin.ts`) spawns the vendored runner; it follows the JSON
 contract in `agents_flow/hooks/adapters/opencode.py`.
 """
@@ -14,7 +16,9 @@ from pathlib import Path, PurePosixPath
 
 from agents_flow.install.tool_config.json_files import json_file, list_field, read_object
 from agents_flow.install.vendor import ENTRY_SCRIPT
-from agents_flow.permissions.rules import Effect, PermissionRule
+from agents_flow.permissions.globs import opencode_globs, prefix_glob
+from agents_flow.permissions.rules import Effect, PermissionRule, PermissionSet
+from agents_flow.permissions.tables import Secrets
 from agents_flow.render.rendered import RenderedFile
 
 CONFIG = PurePosixPath("opencode.json")
@@ -23,13 +27,37 @@ TEMPLATE = "opencode_plugin.ts"
 PLACEHOLDERS = ("{{python}}", "{{entry_script}}")
 
 
+def permission_entry(action: str, resource: str, effect: str) -> dict[str, str]:
+    """One OpenCode permission rule."""
+    return {"action": action, "resource": resource, "effect": effect}
+
+
 def rule_entries(rule: PermissionRule) -> list[dict[str, str]]:
     """OpenCode `{action, resource, effect}` entries of one rule."""
-    shell = [f"{command} *" for command in rule.commands] + list(rule.shell_globs)
+    shell = [prefix_glob(command) for command in rule.commands] + list(rule.shell_globs)
     entries = [("shell", glob) for glob in shell] + [("edit", path) for path in rule.opencode_paths]
-    return [
-        {"action": action, "resource": resource, "effect": str(rule.effect)} for action, resource in entries
+    return [permission_entry(action, resource, str(rule.effect)) for action, resource in entries]
+
+
+def secret_entries(secrets: Secrets) -> list[dict[str, str]]:
+    """`read` denies for the secret globs, then `read` allows for the exceptions."""
+    denies = [
+        permission_entry("read", glob, "deny") for path in secrets.paths for glob in opencode_globs(path)
     ]
+    allows = [
+        permission_entry("read", glob, "allow")
+        for path in secrets.exceptions
+        for glob in opencode_globs(path)
+    ]
+    return denies + allows
+
+
+def kit_entries(permissions: PermissionSet) -> list[dict[str, str]]:
+    """The kit block, from broad to strict."""
+    safe = [permission_entry("shell", prefix_glob(command), "allow") for command in permissions.safe_commands]
+    rules = [item for rule in permissions.rules for item in rule_entries(rule)]
+    outside = permission_entry("external_directory", "*", "ask")
+    return [outside, *safe, *secret_entries(permissions.secrets), *rules]
 
 
 def project_denies(entries: list) -> list:
@@ -49,9 +77,9 @@ def project_entries(existing: list, kit: list) -> list:
     return [entry for entry in existing if entry not in kit]
 
 
-def merged_permissions(existing: list, rules: tuple[PermissionRule, ...]) -> list:
+def merged_permissions(existing: list, permissions: PermissionSet) -> list:
     """Project rules, kit rules, project denies again."""
-    kit = [entry for rule in rules for entry in rule_entries(rule)]
+    kit = kit_entries(permissions)
     project = project_entries(existing, kit)
     return [*project, *kit, *project_denies(project)]
 
@@ -68,11 +96,11 @@ def plugin_text(python: str) -> str:
     return text
 
 
-def files(target: Path, rules: tuple[PermissionRule, ...], python: str) -> list[RenderedFile]:
+def files(target: Path, permissions: PermissionSet, python: str) -> list[RenderedFile]:
     """The merged config file and the plugin shim."""
     config = read_object(target, CONFIG)
-    permissions = merged_permissions(list_field(config, "permissions", CONFIG), rules)
+    merged = merged_permissions(list_field(config, "permissions", CONFIG), permissions)
     return [
-        json_file(CONFIG, {**config, "permissions": permissions}),
+        json_file(CONFIG, {**config, "permissions": merged}),
         RenderedFile(PLUGIN, plugin_text(python)),
     ]

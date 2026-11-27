@@ -3,9 +3,9 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from agents_flow.definitions.model import SkillDefinition, SkillFile
-from agents_flow.render.skills import render
+from agents_flow.render.skills import CLAUDE_LAYOUT, SHARED_LAYOUT, render
 
-FOLDER = PurePosixPath(".agents/skills")
+FOLDER = SHARED_LAYOUT
 
 
 def make_skill(**overrides: object) -> SkillDefinition:
@@ -37,7 +37,7 @@ def test_render_writes_name_description_notice_and_body():
 
 def test_extra_files_are_copied_unchanged():
     extra = SkillFile(PurePosixPath("references/rounds.md"), "a\r\nb")
-    files = render(make_skill(files=(extra,)), PurePosixPath(".claude/skills"))
+    files = render(make_skill(files=(extra,)), CLAUDE_LAYOUT)
     assert [str(file.path) for file in files] == [
         ".claude/skills/clarify/SKILL.md",
         ".claude/skills/clarify/references/rounds.md",
@@ -53,3 +53,44 @@ def test_description_is_escaped():
 def test_render_rejects_a_notice_that_breaks_the_comment():
     with pytest.raises(ValueError, match="--"):
         render(make_skill(name="a--b"), FOLDER)
+
+
+def scripted_skill() -> SkillDefinition:
+    return make_skill(
+        body="Run `python {skill_dir}/scripts/work.py mark`.\n",
+        scripts=("work",),
+        status="python {skill_dir}/scripts/work.py status",
+    )
+
+
+def test_claude_skill_gets_allowed_tools_injection_and_skill_dir():
+    document = render(scripted_skill(), CLAUDE_LAYOUT)[0].content
+    assert (
+        "allowed-tools:\n"
+        '  - "Bash(python ${CLAUDE_SKILL_DIR}/scripts/work.py *)"\n'
+        '  - "PowerShell(python ${CLAUDE_SKILL_DIR}/scripts/work.py *)"\n'
+        "---\n"
+    ) in document
+    assert document.endswith(
+        "Current status: !`python ${CLAUDE_SKILL_DIR}/scripts/work.py status`\n\n"
+        "Run `python ${CLAUDE_SKILL_DIR}/scripts/work.py mark`.\n"
+    )
+
+
+def test_shared_skill_gets_project_path_and_run_first_step():
+    document = render(scripted_skill(), SHARED_LAYOUT)[0].content
+    assert "allowed-tools" not in document
+    assert "!`" not in document
+    assert document.endswith(
+        "Run first: `python .agents/skills/clarify/scripts/work.py status`\n\n"
+        "Run `python .agents/skills/clarify/scripts/work.py mark`.\n"
+    )
+
+
+@pytest.mark.parametrize("layout", [CLAUDE_LAYOUT, SHARED_LAYOUT])
+def test_each_script_gets_a_launcher(layout):
+    files = render(scripted_skill(), layout)
+    assert [str(file.path) for file in files] == [
+        f"{layout.folder}/clarify/SKILL.md",
+        f"{layout.folder}/clarify/scripts/work.py",
+    ]
