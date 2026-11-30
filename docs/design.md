@@ -452,7 +452,8 @@ Common payload fields:
 Event fields the kit reads:
 - PreToolUse: `tool_name`, `tool_input`, `tool_use_id` (Claude, Codex); `tool`, `input` (OpenCode).
 - PostToolUse: adds `tool_response` (Claude, Codex; a failed Claude call gives a string);
-  `status` (`completed`|`error`), `result`, `error` (OpenCode).
+  `status` (`completed`|`error`), `result` (a shell call has its exit code in
+  `result.metadata.exit`), `error` (OpenCode).
 - Stop: `stop_hook_active`, `last_assistant_message` (Claude, Codex).
 - SubagentStop: adds `agent_id`, `agent_type`, `agent_transcript_path` (Claude, Codex).
 - SessionStart: `source` (`startup|resume|clear|compact`, Codex adds `fork`).
@@ -504,12 +505,9 @@ Folders are created by the stage that first uses them.
 ## Roadmap
 - Stage 1: done (see `docs/history.md`).
 - Stage 2: done (see `docs/history.md`). Open items carried forward:
-  - OpenCode wrote no hook state file in the real run (session id on tool hooks unknown), so the
-    retry limit and "reject once" may not work there. Check before relying on them.
   - `config/store.py` imports TOML quoting from `render/serialize.py`; `HookEvent.text` and
     `detail` mean different things per event; the transcript size estimate runs high.
-- Stage 3: done (see `docs/history.md`). Open item: the `Skill` (Claude) and `skill` (OpenCode)
-  input fields that mark an autonomous run are not yet seen in a real payload. Decided:
+- Stage 3: done (see `docs/history.md`). Decided:
   - Skills: `brainstorm`, `discovery`, `clarify`, `prd`, `constitution`, `autonomous`.
   - Target project docs: `docs/product.md` (one PRD per project, about one page, feature backlog
     `F1…Fn` with status; it evolves) and `docs/constitution.md` (at most 15 checkable articles
@@ -602,6 +600,11 @@ Folders are created by the stage that first uses them.
     subfolder of a repository (monorepo) is not supported.
   - `--yes` records the pre-commit and English offers as declined, so a later `update` does not
     ask them; the installer asks the English question before the pre-commit one.
+- After stage 7, checked in real runs (2026-11-30): OpenCode writes the session state file
+  (`ses_<id>.json`). It reports a shell command that exits non-zero as `status: "completed"`;
+  the exit code is in `result.metadata.exit`, which the shim now sends as `exit`, so the retry
+  limit blocks the third failed run. A real Claude `Skill` call has `tool_input.skill`, a real
+  OpenCode call is tool `skill` with `input.id`: both match what the adapters read.
 - Later stage: visibility for the user (Claude status line with context % and cost, token usage
   report per agent, command and retry) and more automations.
 

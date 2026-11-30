@@ -139,7 +139,8 @@ export default Plugin.define({
       const sessionID = await remember(event.sessionID, event.agent)
       const failed = event.status === "error"
       const output = failed ? String(event.error?.message ?? "") : resultText(event.result)
-      const fields = { tool: event.tool, input: event.input ?? {}, status: event.status, output }
+      const exit = event.result?.metadata?.exit ?? event.result?.output?.exit ?? null
+      const fields = { tool: event.tool, input: event.input ?? {}, status: event.status, exit, output }
       const reply = await call("tool.after", sessionID, fields)
       if (!reply || failed) return
       if (reply.action === "replace_output" || reply.action === "block") {

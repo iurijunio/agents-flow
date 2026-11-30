@@ -6,14 +6,16 @@ the runner with one JSON object on stdin and reads one JSON object from stdout.
 Input (format 1):
     {"format": 1, "hook": <HOOK>, "sessionID": str, "directory": str, "agent": str | null,
      "agentMode": "primary" | "subagent" | null, "tool": str, "input": {...},
-     "status": "completed" | "error", "output": str, "text": str}
+     "status": "completed" | "error", "exit": int | null, "output": str, "text": str}
     HOOK is one of: "tool.before" (`ctx.tool.hook("execute.before")`), "tool.after"
     (`"execute.after"`), "start" (first `ctx.session.hook("context")` of a session), "prompt"
     (`ctx.session.hook("prompt")`), "compaction" (`ctx.session.hook("compaction")`), "idle"
-    (`session.idle` from `ctx.event.subscribe()`). `tool`, `input`, `status` and `output` are
-    sent on tool hooks; `text` is the prompt text on "prompt". The shim fills `agent` from the
-    session's `context` hook or `permission.evaluate`, and `agentMode` from the agent's mode. A
-    primary agent (`agentMode` "primary", or the built-in "build" and "plan") is the main agent.
+    (`session.idle` from `ctx.event.subscribe()`). `tool`, `input`, `status`, `exit` and `output`
+    are sent on tool hooks (`exit` is the shell exit code from `result.metadata.exit`: OpenCode
+    reports a failed command as "completed"); `text` is the prompt text on "prompt". The shim
+    fills `agent` from the session's `context` hook or `permission.evaluate`, and `agentMode`
+    from the agent's mode. A primary agent (`agentMode` "primary", or the built-in "build" and
+    "plan") is the main agent.
 Output: empty stdout means allow. Otherwise
     {"format": 1, "action": "block" | "inject" | "rewrite" | "replace_output" | "append_prompt",
      "text": str, "command": str}
@@ -100,8 +102,16 @@ def parse_call(payload: dict) -> ToolCall:
         subagent=text(tool_input, "subagent_type") or text(tool_input, "agent"),
         skill=text(tool_input, "id") or text(tool_input, "name"),
         output=text(payload, "output"),
-        failed=(status == "error") if status else None,
+        failed=call_failed(status, payload.get("exit")),
     )
+
+
+def call_failed(status: str, exit_code: object) -> bool | None:
+    """An "error" status or a non-zero shell exit code; None before the call ran."""
+    if not status:
+        return None
+    nonzero = isinstance(exit_code, int) and not isinstance(exit_code, bool) and exit_code != 0
+    return status == "error" or nonzero
 
 
 def event_kind(hook: str, call: ToolCall | None) -> EventKind:

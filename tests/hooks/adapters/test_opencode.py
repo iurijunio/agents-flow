@@ -93,3 +93,22 @@ def test_skill_tool_names_the_skill(payload, field):
     data = {**payload("opencode", "tool_before_read"), "tool": "skill", "input": {field: "autonomous"}}
     call = parse(data).call
     assert (call.kind, call.skill) == (ToolKind.SKILL, "autonomous")
+
+
+@pytest.mark.parametrize(
+    ("status", "exit_code", "expected"),
+    [("completed", 3, True), ("completed", 0, False), ("completed", None, False), ("error", None, True)],
+)
+def test_shell_exit_code_marks_failure(status, exit_code, expected):
+    raw = {
+        "format": 1,
+        "hook": "tool.after",
+        "sessionID": "ses_1",
+        "directory": "/workspace",
+        "tool": "shell",
+        "input": {"command": "python -c 'import sys; sys.exit(3)'"},
+        "status": status,
+        "exit": exit_code,
+        "output": "(no output)",
+    }
+    assert parse(raw).call.failed is expected
