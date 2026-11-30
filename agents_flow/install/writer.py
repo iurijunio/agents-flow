@@ -14,6 +14,24 @@ def resolve_inside(target: Path, relative: PurePosixPath) -> Path:
     return path
 
 
+class ProjectFileError(ValueError):
+    """A project file cannot be read as UTF-8."""
+
+
+def read_project_text(target: Path, relative: str | PurePosixPath) -> str | None:
+    """Exact text of a project file (line endings and BOM kept), or None when it is absent.
+
+    Raise ValueError for a path outside the target, ProjectFileError for an unreadable file.
+    """
+    path = resolve_inside(target, PurePosixPath(relative))
+    if not path.is_file():
+        return None
+    try:
+        return path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise ProjectFileError(f"{relative}: {error}") from error
+
+
 def write_files(target: Path, files: list[RenderedFile]) -> list[Path]:
     """Write every file with LF line endings. Check all paths before writing any."""
     paths = [resolve_inside(target, file.path) for file in files]

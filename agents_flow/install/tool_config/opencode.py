@@ -5,23 +5,30 @@ then the project's `deny` rules again; a project `deny` never drops to a kit `as
 from an earlier install are removed first, so a second install gives the same file. The kit block
 runs from broad to strict: `external_directory` ask, safe command `shell` allows, secret `read`
 denies, their exceptions as `read` allows, then the D2 rules.
-The shim (`templates/opencode_plugin.ts`) spawns the vendored runner; it follows the JSON
-contract in `agents_flow/hooks/adapters/opencode.py`.
+A project `opencode.jsonc` (or JSON with comments) is not rewritten: the merge is manual and the
+plan prints the snippet. The shim (`templates/opencode_plugin.ts`) spawns the vendored runner;
+it follows the JSON contract in `agents_flow/hooks/adapters/opencode.py`.
 """
 
 import json
 import shlex
+from functools import partial
 from importlib.resources import files as package_files
 from pathlib import Path, PurePosixPath
 
-from agents_flow.install.tool_config.json_files import json_file, list_field, read_object
+from agents_flow.install.merge.json_merge import JsonMerge, merge_json
+from agents_flow.install.merge.result import MergeError, MergeResult, OwnedEntry
+from agents_flow.install.tool_config.json_files import list_entries
+from agents_flow.install.tool_config.request import ConfigRequest, ToolOutput, rendered
 from agents_flow.install.vendor import ENTRY_SCRIPT
+from agents_flow.install.writer import read_project_text, resolve_inside
 from agents_flow.permissions.globs import opencode_globs, prefix_glob
 from agents_flow.permissions.rules import Effect, PermissionRule, PermissionSet
 from agents_flow.permissions.tables import Secrets
 from agents_flow.render.rendered import RenderedFile
 
 CONFIG = PurePosixPath("opencode.json")
+CONFIG_JSONC = PurePosixPath("opencode.jsonc")
 PLUGIN = PurePosixPath(".opencode/plugins/agents-flow/index.ts")
 TEMPLATE = "opencode_plugin.ts"
 PLACEHOLDERS = ("{{python}}", "{{entry_script}}")
@@ -77,13 +84,6 @@ def project_entries(existing: list, kit: list) -> list:
     return [entry for entry in existing if entry not in kit]
 
 
-def merged_permissions(existing: list, permissions: PermissionSet) -> list:
-    """Project rules, kit rules, project denies again."""
-    kit = kit_entries(permissions)
-    project = project_entries(existing, kit)
-    return [*project, *kit, *project_denies(project)]
-
-
 def plugin_text(python: str) -> str:
     """The shim with the Python command and the entry script filled in as JSON literals.
 
@@ -96,11 +96,45 @@ def plugin_text(python: str) -> str:
     return text
 
 
+def config_path(target: Path) -> PurePosixPath:
+    """The project's `opencode.jsonc` when it has one, else `opencode.json`."""
+    return CONFIG_JSONC if resolve_inside(target, CONFIG_JSONC).is_file() else CONFIG
+
+
+def arrange(permissions: PermissionSet, document: dict) -> tuple[OwnedEntry, ...]:
+    """Project rules, kit rules, project denies again; return the kit rules and the copies as
+    owned items."""
+    existing = document.get("permissions", [])
+    if not isinstance(existing, list):
+        raise MergeError("'/permissions' must be a list")
+    kit = kit_entries(permissions)
+    project = project_entries(existing, kit)
+    copies = project_denies(project)
+    document["permissions"] = [*project, *kit, *copies]
+    return list_entries(["permissions"], [*kit, *copies])
+
+
+def config_merge(request: ConfigRequest) -> MergeResult:
+    """The config file merge. Raise MergeError on a file that cannot be merged."""
+    path = config_path(request.target)
+    return merge_json(
+        JsonMerge(
+            path=str(path),
+            before=read_project_text(request.target, path),
+            entries=request.kit(list_entries(["permissions"], kit_entries(request.permissions))),
+            prior=request.prior(path),
+            arrange=partial(arrange, request.permissions),
+        )
+    )
+
+
+def merge(request: ConfigRequest) -> ToolOutput:
+    """The plugin shim (whole) and the config merge."""
+    plugin = RenderedFile(PLUGIN, plugin_text(request.python))
+    return ToolOutput(files=(plugin,), merges=(config_merge(request),))
+
+
 def files(target: Path, permissions: PermissionSet, python: str) -> list[RenderedFile]:
-    """The merged config file and the plugin shim."""
-    config = read_object(target, CONFIG)
-    merged = merged_permissions(list_field(config, "permissions", CONFIG), permissions)
-    return [
-        json_file(CONFIG, {**config, "permissions": merged}),
-        RenderedFile(PLUGIN, plugin_text(python)),
-    ]
+    """The merged config file and the plugin shim for a dev install."""
+    output = merge(ConfigRequest(target, permissions, python))
+    return [*rendered(ToolOutput(merges=output.merges)), *output.files]

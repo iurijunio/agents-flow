@@ -16,6 +16,8 @@ PRODUCT_DOC = DOCS_FOLDER / "product.md"
 CONSTITUTION_DOC = DOCS_FOLDER / "constitution.md"
 RUNTIME_FOLDER = PurePosixPath(DATA_FOLDER, "runtime")
 RULES_COPY = PurePosixPath(DATA_FOLDER, RULES_FILE)
+MANIFEST_FILE = PurePosixPath(DATA_FOLDER, "manifest.json")
+MACHINE_FILE = PurePosixPath(DATA_FOLDER, STATE_FOLDER, "machine.json")
 
 
 def find_project_root(start: Path) -> Path:
@@ -40,6 +42,16 @@ def state_folder(root: Path) -> Path:
 def rules_path(root: Path) -> Path:
     """Copy of the permission rules that the hooks read."""
     return root / RULES_COPY
+
+
+def manifest_path(root: Path) -> Path:
+    """Manifest of what the kit owns in the project (committed)."""
+    return root / MANIFEST_FILE
+
+
+def machine_path(root: Path) -> Path:
+    """Machine paths of the install (git-ignored)."""
+    return root / MACHINE_FILE
 
 
 def path_rules_folder(root: Path) -> Path:

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from agents_flow.config.model import Config
+from agents_flow.config.model import Config, PermissionChoices
 from agents_flow.hooks.events import Action, EventKind, ToolCall, ToolKind
 from agents_flow.hooks.guards import HANDLERS as GUARD_HANDLERS
 from agents_flow.hooks.guards.decision_gate import gate_decisions
@@ -216,3 +216,26 @@ def test_shell_migration_write_through_each_adapter(tmp_path, tool):
         payload |= {"sessionID": "s1", "directory": str(tmp_path), "input": {"command": COMMAND}}
     output = run(tool, json.dumps(payload).encode("utf-8"), GUARD_HANDLERS)
     assert "DECISION_NEEDED: migration." in output.stdout
+
+
+def off_context(root, *off):
+    return make_context(root, Config(permissions=PermissionChoices(off=off)))
+
+
+@pytest.mark.parametrize(
+    "command", ["rm -rf build", "find . -delete", "python -c \"import os; os.remove('a')\""]
+)
+def test_delete_off_lets_deletes_through(tmp_path, command):
+    assert gate_decisions(shell(tmp_path, command), off_context(tmp_path, "delete")).action is Action.ALLOW
+
+
+def test_other_rules_stay_on(tmp_path):
+    context = off_context(tmp_path, "delete", "push")
+    assert gate_decisions(shell(tmp_path, "npx tool"), context).action is Action.ASK
+    assert gate_decisions(shell(tmp_path, "git push -f"), context).action is Action.ASK
+
+
+def test_schema_off_lets_migration_edits_through(tmp_path):
+    event = edit(tmp_path, str(tmp_path / "db" / "migrations" / "001.sql"))
+    assert gate_decisions(event, off_context(tmp_path, "schema")).action is Action.ALLOW
+    assert gate_decisions(event, make_context(tmp_path)).action is Action.ASK

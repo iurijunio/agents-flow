@@ -31,10 +31,19 @@ def default_tiers() -> dict[str, dict[str, str]]:
 
 
 @dataclass(frozen=True)
+class PermissionChoices:
+    """`[permissions]`: rule ids not rendered nor checked (`off`), and secret globs added or excepted."""
+
+    off: tuple[str, ...] = ()
+    secrets_add: tuple[str, ...] = ()
+    secrets_except: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Config:
     """Settings the renderer and the hooks read. Every field has a default.
 
-    `tiers` maps tool -> tier name -> model id; an empty table means "inherit the parent model".
+    `tiers` maps tool -> tier name -> model id; a missing tier means "inherit the parent model".
     `test_patterns` are regular expressions searched in a shell command.
     `format_commands` and `lint_commands` map a file extension (no dot) to a command line with a
     `{path}` placeholder.
@@ -53,7 +62,14 @@ class Config:
     response_char_cap: int = DEFAULT_RESPONSE_CHAR_CAP
     filter_line_cap: int = DEFAULT_FILTER_LINE_CAP
     search_line_cap: int = DEFAULT_SEARCH_LINE_CAP
+    permissions: PermissionChoices = field(default_factory=PermissionChoices)
 
 
 class ConfigError(Exception):
-    """The config file breaks the format."""
+    """The config file breaks the format. `key` is the dotted key at fault; `line` its 1-based line."""
+
+    def __init__(self, message: str, key: str = "", line: int | None = None) -> None:
+        super().__init__(f"line {line}: {message}" if line else message)
+        self.message = message
+        self.key = key
+        self.line = line

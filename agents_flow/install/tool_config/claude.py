@@ -5,24 +5,20 @@ Secrets render as `Read(./<glob>)` deny; an exception is a later `Read(!/<glob>)
 negation Claude applies to earlier rules of the same file (an `allow` cannot beat a `deny`).
 The negation uses the project-root form: in the real run `Read(!./<glob>)` carved nothing out.
 Safe commands go to `allow`. Each event the adapter supports runs the vendored entry script from
-`$CLAUDE_PROJECT_DIR`.
+`$CLAUDE_PROJECT_DIR`. Every pattern, hook group and owned key is an owned entry of the merge, so
+an update removes what the kit no longer writes and a different project value is a conflict.
 """
 
 from pathlib import Path, PurePosixPath
 
 from agents_flow.hooks.adapters.claude import SUPPORTED
 from agents_flow.hooks.adapters.command_hooks import EVENT_NAMES
-from agents_flow.install.tool_config.json_files import (
-    added,
-    command_group,
-    json_file,
-    list_field,
-    merged_hooks,
-    object_field,
-    read_object,
-    with_owned,
-)
+from agents_flow.install.merge.json_merge import JsonMerge, merge_json
+from agents_flow.install.merge.result import OwnedEntry
+from agents_flow.install.tool_config.json_files import command_group, hook_entries, key_entries, list_entries
+from agents_flow.install.tool_config.request import ConfigRequest, ToolOutput, rendered
 from agents_flow.install.vendor import ENTRY_SCRIPT
+from agents_flow.install.writer import read_project_text
 from agents_flow.permissions.globs import expand_braces, prefix_glob
 from agents_flow.permissions.rules import PermissionRule, PermissionSet
 from agents_flow.permissions.tables import Secrets
@@ -66,42 +62,42 @@ def permission_lists(permissions: PermissionSet) -> dict[str, list[str]]:
     return lists
 
 
-def sandbox_settings(existing: dict) -> dict:
-    """The `sandbox` object: the project's keys plus the kit's (a different project value is an error).
-
-    `[sandbox]` has one mode, `workspace`: Claude's sandbox, which writes only in the project. With no
-    allowed domains it has no network, so `network` adds no key: the user approves each domain.
-    On native Windows the sandbox does not run.
-    """
-    return with_owned(existing, SANDBOX, "sandbox")
-
-
 def hook_command(python: str) -> str:
     """Hook command: the entry script under the project dir that Claude Code exports."""
     return f'{python} "$CLAUDE_PROJECT_DIR/{ENTRY_SCRIPT}" claude'
 
 
-def merged_permissions(existing: dict, permissions: PermissionSet) -> dict:
-    """The `permissions` object: the project's lists plus the kit patterns, and the default mode."""
-    result = dict(existing)
-    for effect, patterns in permission_lists(permissions).items():
-        result[effect] = added(list_field(result, effect, SETTINGS), patterns)
-    return with_owned(result, DEFAULT_MODE, "permissions")
+def kit_entries(permissions: PermissionSet, python: str) -> tuple[OwnedEntry, ...]:
+    """Every entry the kit owns in the settings file, in write order.
+
+    `[sandbox]` has one mode, `workspace`: Claude's sandbox, which writes only in the project. With
+    no allowed domains it has no network, so `network` adds no key: the user approves each domain.
+    On native Windows the sandbox does not run.
+    """
+    patterns = [
+        entry
+        for effect, items in permission_lists(permissions).items()
+        for entry in list_entries(["permissions", effect], items)
+    ]
+    return (
+        *patterns,
+        *key_entries(["permissions"], DEFAULT_MODE),
+        *key_entries(["sandbox"], SANDBOX),
+        *hook_entries(EVENTS, command_group(hook_command(python))),
+    )
+
+
+def merge(request: ConfigRequest) -> ToolOutput:
+    """The settings file merge. Raise MergeError on a file that cannot be merged."""
+    merge_request = JsonMerge(
+        path=str(SETTINGS),
+        before=read_project_text(request.target, SETTINGS),
+        entries=request.kit(kit_entries(request.permissions, request.python)),
+        prior=request.prior(SETTINGS),
+    )
+    return ToolOutput(merges=(merge_json(merge_request),))
 
 
 def files(target: Path, permissions: PermissionSet, python: str) -> list[RenderedFile]:
-    """The merged settings file."""
-    settings = read_object(target, SETTINGS)
-    hooks = merged_hooks(
-        object_field(settings, "hooks", SETTINGS),
-        EVENTS,
-        command_group(hook_command(python)),
-        str(ENTRY_SCRIPT),
-    )
-    merged = {
-        **settings,
-        "permissions": merged_permissions(object_field(settings, "permissions", SETTINGS), permissions),
-        "sandbox": sandbox_settings(object_field(settings, "sandbox", SETTINGS)),
-        "hooks": hooks,
-    }
-    return [json_file(SETTINGS, merged)]
+    """The merged settings file for a dev install (no manifest: a first install every time)."""
+    return rendered(merge(ConfigRequest(target, permissions, python)))

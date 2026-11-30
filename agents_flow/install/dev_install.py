@@ -9,20 +9,19 @@ uninstall) comes in a later stage.
 
 import os
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 import agents_flow
 from agents_flow.config.model import ConfigError
 from agents_flow.config.paths import DATA_FOLDER, STATE_FOLDER
-from agents_flow.config.store import read_config
-from agents_flow.install.approved_commands import approved_commands
+from agents_flow.config.store import locate_error, read_config
 from agents_flow.install.instructions import instruction_files
+from agents_flow.install.kit_permissions import KitPermissions, kit_permissions
 from agents_flow.install.tool_config import claude, codex, opencode
-from agents_flow.install.tool_config.json_files import ConfigFileError
 from agents_flow.install.vendor import vendor_files
 from agents_flow.install.writer import resolve_inside
-from agents_flow.permissions.rules import KIT_RULES, PermissionSet, read_permissions
+from agents_flow.permissions.rules import KIT_RULES, PermissionSet
 from agents_flow.render.rendered import RenderedFile
 
 GITIGNORE = PurePosixPath(".gitignore")
@@ -70,24 +69,22 @@ def gitignore_files(target: Path) -> list[RenderedFile]:
     return [RenderedFile(GITIGNORE, f"{text}{separator}{STATE_LINE}\n")]
 
 
-def project_permissions(rules_file: Path, target: Path) -> PermissionSet:
-    """The kit permissions with the project's approved commands added to the safe commands."""
-    permissions = read_permissions(rules_file)
+def install_permissions(request: DevInstall) -> PermissionSet:
+    """The kit permissions with the target's `[permissions]` choices and the generated safe commands."""
     try:
-        approved = approved_commands(read_config(target))
+        config = read_config(request.target)
+        return kit_permissions(KitPermissions(request.kit, config, request.tools, request.python))
     except ConfigError as error:
-        raise ConfigFileError(str(error)) from error
-    safe = tuple(dict.fromkeys((*permissions.safe_commands, *approved)))
-    return replace(permissions, safe_commands=safe)
+        raise locate_error(request.target, error) from error
 
 
 def dev_install_files(request: DevInstall) -> list[RenderedFile]:
     """Every dev install file except agents and skills.
 
-    Raise RulesError, ConfigFileError or InstructionsError on bad input.
+    Raise RulesError, ConfigError, MergeError, ProjectFileError or InstructionsError on bad input.
     """
     rules_file = request.kit / KIT_RULES
-    permissions = project_permissions(rules_file, request.target)
+    permissions = install_permissions(request)
     configs = [
         file
         for tool in request.tools

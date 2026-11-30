@@ -4,7 +4,8 @@ The plain command prefixes come from the vendored `rules.toml` (one source, see
 `agents_flow/permissions/rules.py`). This module adds what native prefix rules miss: flags after
 the prefix (`git push origin main --force`), git global options before the subcommand, package
 runners (`npx`, `uvx`, ...), and deletes run through `bash -c`, `pwsh -Command`, `cmd /c`,
-`find -delete` or inline `python -c` / `node -e` code.
+`find -delete` or inline `python -c` / `node -e` code. Those extra cases follow their category: when
+the project turned every rule of a category off, they stop too (a forced push always counts).
 """
 
 import re
@@ -55,6 +56,7 @@ class CommandRules:
     """D2 command prefixes with their category, longest first. Words are in `word_key` form."""
 
     prefixes: tuple[tuple[Prefix, Category], ...] = ()
+    categories: frozenset[Category] = frozenset(Category)
 
     def single_words(self, category: Category) -> frozenset[str]:
         """One-word prefixes of a category (`rm`, `del`, ...)."""
@@ -67,14 +69,15 @@ def word_key(word: str, position: int) -> str:
 
 
 def command_rules(rules: Iterable[PermissionRule]) -> CommandRules:
-    """The `commands` prefixes of every rule."""
+    """The `commands` prefixes of every rule, and the categories the rules cover."""
+    rules = tuple(rules)
     found = {
         tuple(word_key(word, index) for index, word in enumerate(command.split(" "))): rule.category
         for rule in rules
         for command in rule.commands
     }
     ordered = sorted(found.items(), key=lambda item: -len(item[0]))
-    return CommandRules(tuple(ordered))
+    return CommandRules(tuple(ordered), frozenset(rule.category for rule in rules))
 
 
 def program(stage: list[str]) -> list[str]:
@@ -170,9 +173,9 @@ def stage_findings(stage: list[str], rules: CommandRules, depth: int) -> list[Fi
         return [Finding(FORCE_PUSH)]
     if found := rule_finding(stage, rules):
         return [found]
-    if is_runner(stage):
+    if is_runner(stage) and Category.DEPENDENCY in rules.categories:
         return [Finding(INSTALL)]
-    if is_find_delete(stage, rules):
+    if is_find_delete(stage, rules) and Category.DELETE in rules.categories:
         return [Finding(DELETE)]
     return inline_findings(stage, rules, depth)
 
@@ -185,11 +188,12 @@ def inline_findings(stage: list[str], rules: CommandRules, depth: int) -> list[F
     kind, text = inline
     if kind == "shell":
         return findings(text, rules, depth + 1)
-    return [Finding(DELETE)] if CODE_DELETE.search(text) else []
+    deletes = CODE_DELETE.search(text) is not None and Category.DELETE in rules.categories
+    return [Finding(DELETE)] if deletes else []
 
 
 def findings(command: str, rules: CommandRules, depth: int = 0) -> list[Finding]:
     """Every D2 case in the command, in order. Nesting deeper than MAX_DEPTH counts as a delete."""
     if depth > MAX_DEPTH:
-        return [Finding(DELETE)]
+        return [Finding(DELETE)] if Category.DELETE in rules.categories else []
     return [found for stage in stages(command) for found in stage_findings(stage, rules, depth)]

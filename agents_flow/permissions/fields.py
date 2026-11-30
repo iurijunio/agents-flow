@@ -1,6 +1,9 @@
 """Field validators shared by the `rules.toml` readers. `where` names the table in errors."""
 
 from enum import StrEnum
+from typing import TypeVar
+
+E = TypeVar("E", bound=StrEnum)
 
 
 class RulesError(ValueError):
@@ -33,7 +36,7 @@ def required_bool(where: str, table: dict, key: str) -> bool:
     return value
 
 
-def choice[E: StrEnum](where: str, enum: type[E], value: str) -> E:
+def choice(where: str, enum: type[E], value: str) -> E:
     """The enum member named by `value`."""
     try:
         return enum(value)

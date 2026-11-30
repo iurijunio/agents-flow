@@ -1,4 +1,4 @@
-"""Format 2 tables of `rules.toml`: `[secrets]`, `[safe_commands]` and `[sandbox]`.
+"""Tables of `rules.toml`: `[secrets]`, `[safe_commands]` and `[sandbox]`.
 
 Contract: the end of "Permission rules format" in docs/design.md.
 """

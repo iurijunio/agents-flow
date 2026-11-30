@@ -16,15 +16,13 @@ from pathlib import Path, PurePosixPath
 from agents_flow.formats.basic_strings import quoted
 from agents_flow.hooks.adapters.codex import SUPPORTED
 from agents_flow.hooks.adapters.command_hooks import EVENT_NAMES
-from agents_flow.install.tool_config.codex_config import config_file
-from agents_flow.install.tool_config.json_files import (
-    command_group,
-    json_file,
-    merged_hooks,
-    object_field,
-    read_object,
-)
+from agents_flow.install.merge.json_merge import JsonMerge, merge_json
+from agents_flow.install.merge.result import MergeResult
+from agents_flow.install.tool_config.codex_config import config_merge
+from agents_flow.install.tool_config.json_files import command_group, hook_entries
+from agents_flow.install.tool_config.request import ConfigRequest, ToolOutput, rendered
 from agents_flow.install.vendor import ENTRY_SCRIPT
+from agents_flow.install.writer import read_project_text
 from agents_flow.permissions.rules import RULES_SOURCE, CodexWord, Effect, PermissionRule, PermissionSet
 from agents_flow.render.rendered import RenderedFile
 from agents_flow.render.serialize import toml_comment
@@ -101,13 +99,25 @@ def hook_group(target: Path, python: str) -> dict:
     return command_group(command, windows_command(python, script))
 
 
+def hooks_merge(request: ConfigRequest) -> MergeResult:
+    """The hooks file merge: the kit group in each supported event, the project's groups kept."""
+    group = hook_group(request.target, request.python)
+    return merge_json(
+        JsonMerge(
+            path=str(HOOKS_FILE),
+            before=read_project_text(request.target, HOOKS_FILE),
+            entries=request.kit(hook_entries(EVENTS, group)),
+            prior=request.prior(HOOKS_FILE),
+        )
+    )
+
+
+def merge(request: ConfigRequest) -> ToolOutput:
+    """The rules file (whole), and the hooks file and project config merges."""
+    rules = RenderedFile(RULES_FILE, rules_text(request.permissions))
+    return ToolOutput(files=(rules,), merges=(hooks_merge(request), config_merge(request)))
+
+
 def files(target: Path, permissions: PermissionSet, python: str) -> list[RenderedFile]:
-    """The rules file, the merged hooks file and the project config with the sandbox keys."""
-    config = read_object(target, HOOKS_FILE)
-    existing = object_field(config, "hooks", HOOKS_FILE)
-    hooks = merged_hooks(existing, EVENTS, hook_group(target, python), str(ENTRY_SCRIPT))
-    return [
-        RenderedFile(RULES_FILE, rules_text(permissions)),
-        json_file(HOOKS_FILE, {**config, "hooks": hooks}),
-        config_file(target, permissions.sandbox),
-    ]
+    """The rules file and the merged hooks and config files for a dev install."""
+    return rendered(merge(ConfigRequest(target, permissions, python)))

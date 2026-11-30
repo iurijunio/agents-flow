@@ -99,4 +99,4 @@ def test_codex_cat_env_is_blocked(tmp_path, vendored_rules, payload):
 
 def test_missing_rules_leave_no_secrets(tmp_path, caplog):
     assert guard_reads(shell(tmp_path, "cat .env"), make_context(tmp_path)).action is Action.ALLOW
-    assert "no secret paths" in caplog.text
+    assert "only project secret paths" in caplog.text

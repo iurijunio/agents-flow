@@ -1,11 +1,11 @@
 import pytest
 
-from agents_flow.definitions.model import Access
+from agents_flow.definitions.model import Access, Tier
 from agents_flow.render.opencode import permissions, render
 
 
 def test_render_writes_subagent_frontmatter(make_definition):
-    rendered = render(make_definition(name="finder", access=Access.SHELL))
+    rendered = render(make_definition(name="finder", access=Access.SHELL), {})
     assert str(rendered.path) == ".opencode/agents/finder.md"
     assert rendered.content == (
         "---\n"
@@ -39,6 +39,11 @@ def test_access_maps_to_permissions(access: Access, edit: str, shell: str):
 
 
 def test_no_name_or_model_is_written(make_definition):
-    content = render(make_definition()).content
+    content = render(make_definition(), {}).content
     assert "\nname:" not in content
     assert "\nmodel:" not in content
+
+
+def test_config_model_is_written(make_definition):
+    content = render(make_definition(tier=Tier.DEFAULT), {"default": "p/m#high"}).content
+    assert 'mode: "subagent"\nmodel: "p/m#high"\npermissions:\n' in content

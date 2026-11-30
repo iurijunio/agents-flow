@@ -41,6 +41,9 @@ Run from the repo root. Dev tools live in `.venv` (git-ignored).
   Render only into a scratch folder; generated files never go into this repo.
 - Dev install (agents, permission rules, hook configs, vendored hooks) into a scratch folder:
   `python scripts/render.py --kit kit --target <dir> --dev-install [--python <cmd>]`.
+- Installer: `python scripts/agents_flow.py install|update|uninstall|status --target <dir>`
+  (`--dry-run`, `--yes`, `--force`, `--tools`). Run it only on a scratch folder or a copy of a
+  project, never on this repo.
 
 ## Code map
 - `kit/`: content copied into target projects; see Layout in `docs/design.md`. No logic.
@@ -49,7 +52,10 @@ Run from the repo root. Dev tools live in `.venv` (git-ignored).
 - `agents_flow/render/`: one module per tool, plus `serialize.py` (YAML/TOML escaping) and
   `targets.py` (registry of renderers; each renderer owns its output folder).
 - `agents_flow/install/`: `writer.py` writes only inside the target; `dev_install.py`, `vendor.py`
-  (hook code copy), `tool_config/` (per-tool permission and hook config), `templates/` (OpenCode shim).
+  (hook code copy), `tool_config/` (per-tool permission and hook config), `templates/` (OpenCode shim),
+  `manifest.py` (manifest and machine file), `merge/` (merges into user files), `plan/` (plan,
+  diff, conflicts, apply order), `commands/` (install, update, uninstall, status; all screen
+  text in `commands/texts.py`); `scripts/agents_flow.py` only calls `commands/cli.py`.
 - `agents_flow/permissions/rules.py`: reads `kit/permissions/rules.toml`.
 - `agents_flow/cli.py`: argument parsing; `scripts/render.py` only calls it.
 - `tests/` mirrors `agents_flow/`. `tests/fixtures/kit/` holds fake agents; tests never read `kit/`.

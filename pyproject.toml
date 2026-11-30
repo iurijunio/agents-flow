@@ -2,7 +2,7 @@
 name = "agents-flow"
 version = "0.1.0"
 description = "Installable agent engineering kit for Claude Code, Codex and OpenCode."
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = []
 
 [dependency-groups]
@@ -17,7 +17,7 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 110
-target-version = "py313"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "B", "BLE", "S110", "SIM", "UP", "PL", "RUF"]

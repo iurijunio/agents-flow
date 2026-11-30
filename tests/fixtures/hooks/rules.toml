@@ -1,50 +1,62 @@
-# Hook test rules in the kit format 2; tests never read kit/.
-format_version = 2
+# Hook test rules in the kit format 3; tests never read kit/.
+format_version = 3
 
 [secrets]
 paths = [".env", ".env.*", "**/*.pem", "**/*.key", "**/id_rsa*", "secrets/**"]
 except = [".env.example"]
 
 [safe_commands]
-commands = ["git status", "git diff", "python .claude/skills/work/scripts/work.py"]
+commands = ["git status", "git diff"]
 
 [sandbox]
 mode = "workspace"
 network = false
 
 [[rule]]
+id = "push"
 category = "push"
 effect = "ask"
 reason = "Push needs the user."
 commands = ["git push"]
 
 [[rule]]
+id = "branch"
 category = "branch"
 effect = "ask"
 reason = "Branch change needs the user."
 commands = ["git checkout", "git reset --hard", "git rebase"]
 
 [[rule]]
+id = "dependency"
 category = "dependency"
 effect = "ask"
 reason = "Dependency change needs the user."
 commands = ["npm install", "pip install", "uv add", "go get"]
 
 [[rule]]
+id = "delete"
 category = "delete"
 effect = "ask"
 reason = "Delete needs the user."
 commands = ["rm", "rmdir", "del", "Remove-Item", "git rm", "git clean"]
 
 [[rule]]
+id = "migration"
 category = "migration"
 effect = "ask"
 reason = "Migration needs the user."
 commands = ["alembic upgrade"]
+
+[[rule]]
+id = "schema"
+category = "migration"
+effect = "ask"
+reason = "Schema change needs the user."
 claude_paths = ["**/migrations/**"]
 opencode_paths = ["migrations/*"]
 
 [[rule]]
+id = "force-push"
 category = "push"
 effect = "deny"
 reason = "Force push is blocked."

@@ -1,6 +1,6 @@
 from agents_flow.config.model import DEFAULT_TEST_PATTERNS, Config
 from agents_flow.config.test_patterns import to_pattern
-from agents_flow.install.approved_commands import approved_commands, command_prefix
+from agents_flow.permissions.approved_commands import approved_commands, command_prefix
 
 
 def test_prefix_stops_at_the_path_placeholder():

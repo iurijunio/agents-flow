@@ -76,9 +76,10 @@ carry it into target projects.
   - `partials`: list of names. Each name is a file `kit/partials/<name>.md`, appended to the body
     in list order, separated by one blank line.
 - Unknown keys are an error.
-- Tier mapping (default; a per-project override is planned): Claude Code `fast=haiku`,
-  `default=sonnet`, `strong=opus`. Codex and OpenCode inherit the parent model and set reasoning
-  effort `fast=low`, `default=medium`, `strong=high`.
+- Tier mapping (default; `[tiers.<tool>]` in the project config overrides it, see "Project
+  config"): Claude Code `fast=haiku`, `default=sonnet`, `strong=opus`. Codex and OpenCode inherit
+  the parent model and set reasoning effort `fast=low`, `default=medium`, `strong=high`. The
+  renderer reads the tiers from the project config of the target.
 - Access mapping:
   - Claude Code `tools`: read-only = `Read, Grep, Glob`; shell adds `Bash, PowerShell`; edit adds
     `Edit, Write` to shell.
@@ -155,10 +156,13 @@ carry it into target projects.
 ## Permission rules format (contract between `kit/` and `agents_flow/`)
 - One file: `kit/permissions/rules.toml`, parsed with `tomllib`. It holds the native `ask`/`deny`
   rules for D2 (D6). The installer renders it into each tool config.
-- Top-level keys: `format_version` (integer, now `2`), `rule` (array of tables), and the format 2
-  tables `secrets`, `safe_commands`, `sandbox` (described at the end of this section). Unknown
-  keys at any level and an unsupported `format_version` are errors.
+- Top-level keys: `format_version` (integer, now `3`), `rule` (array of tables), and the tables
+  `secrets`, `safe_commands`, `sandbox` (described at the end of this section). Unknown keys at
+  any level and an unsupported `format_version` are errors. Format 3 adds the rule `id`.
 - Each `[[rule]]`:
+  - `id`: `[a-z0-9-]`, unique in the file. Required. Kit ids: `push`, `branch`, `dependency`,
+    `delete`, `migration` (commands), `schema` (migration and schema paths), `force-push`. The
+    project config turns a rule off by its id; `force-push` cannot be turned off.
   - `category`: `push` | `branch` (also history rewrite) | `dependency` | `delete` | `migration` (includes schema files).
     Required.
   - `effect`: `ask` | `deny`. Required.
@@ -189,10 +193,14 @@ carry it into target projects.
   `**/*.key`, `**/id_rsa*`, `secrets/**`; except `.env.example`. Rendered: Claude
   `Read(./<glob>)` deny, then each exception as a later `Read(!/<glob>)` deny; OpenCode `read` deny with the exceptions as later `allow`; Codex has no
   read rule, so `read_guard` blocks shell reads of these paths.
-- `[safe_commands]` `commands` (prefixes, as in `[[rule]]`): git read-only (`git status`,
-  `git diff`, `git log`, `git show`) and the skill script launchers. The test and lint commands in
-  `.agents-flow/config.toml` that the user approved join them at install. Rendered: Claude
-  `allow`; Codex `prefix_rule` with `decision = "allow"`; OpenCode `shell` allow.
+- `[safe_commands]` `commands` (prefixes, as in `[[rule]]`): git read-only only (`git status`,
+  `git diff`, `git log`, `git show`). The installer adds, per render: the skill script launchers
+  of the installed tools with the install's Python command (`<python> .claude/skills/<skill>/scripts/<script>.py`
+  for Claude, `<python> .agents/skills/...` for Codex and OpenCode), and the test and lint
+  commands in `.agents-flow/config.toml` that the user approved. Rendered: Claude `allow`; Codex
+  `prefix_rule` with `decision = "allow"`; OpenCode `shell` allow.
+- Project changes (`[permissions]` in the project config): rules in `off` are not rendered and
+  the hooks skip them; `secrets_add` joins `[secrets] paths`, `secrets_except` joins `except`.
 - `[sandbox]` `mode = "workspace"`, `network = false`. Rendered: Claude `sandbox.enabled = true`
   with `autoAllowBashIfSandboxed = true` (no effect on native Windows) and
   `permissions.defaultMode = "acceptEdits"`; Codex `sandbox_mode = "workspace-write"`,
@@ -201,6 +209,91 @@ carry it into target projects.
 - Not set: `disableBypassPermissionsMode`, network access.
 - With `Mode: autonomous` in the work file, `decision_gate` returns deny with
   "park this task: <decision>" instead of the native ask, so the run parks the task and goes on.
+
+## Project config (`.agents-flow/config.toml`)
+- Belongs to the user. One read/write module: `agents_flow/config/store.py`. The installer adds
+  only the items the user accepted, with a format-keeping TOML edit; it never rewrites the file.
+  `uninstall` keeps it. A missing file or key means the default.
+- Keys: `format_version`; caps `session_token_limit`, `agents_md_line_cap`, `envelope_char_cap`,
+  `response_char_cap`, `filter_line_cap`, `search_line_cap`; `test_patterns` (an approved test
+  command is a literal pattern, `config/test_patterns.py`); `contract_paths` (globs the decision
+  gate guards; accepted migration folders the kit globs miss go here); `[format]` and `[lint]`
+  (extension to a command with `{path}`).
+- `[tiers.<tool>]`: `fast`, `default`, `strong` → model id. A table replaces the default table of
+  that tool; an empty table means "inherit the parent model". Unknown tool or tier is an error.
+- `[permissions]`: `off` (list of rule ids from `rules.toml`; `force-push` or an unknown id is an
+  error), `secrets_add`, `secrets_except` (glob lists). The install plan shows the protection the
+  user loses.
+- A bad key or value is an error that names the key and its line; `status` reports it.
+
+## Installer
+Entry and commands:
+- `python scripts/agents_flow.py install|update|uninstall|status --target <dir>`, run from the
+  clone. `scripts/render.py` stays a dev tool. Python 3.11 or newer for the installer and the
+  vendored hooks (`requires-python` and the ruff target say the same). `uvx` waits for a remote
+  (it needs a build backend and `kit/` inside the package).
+- `install` and `update` print the plan, then ask. Plan actions: `create`, `change` (with a short
+  diff), `skip` (equal), `remove`, `conflict`, `manual` (snippet the user adds). `--dry-run`
+  only prints; `--yes` applies without asking and takes every default.
+- Tools: from `.claude/`, `.codex/`, `.opencode/` and the executables on PATH; `--tools`
+  overrides; none found → ask.
+- Git check: the installer stops when a file it will change has uncommitted changes and names
+  it; `--force` skips the check.
+- Order: check every path and parse every merged result, then write the files, then write the
+  manifest last. A rerun after a failure is safe.
+- `status`: installed and clone kit versions, edited or missing kit files, another machine,
+  missing manual snippets, bad config keys. Exit 0 clean, 1 drift.
+
+Manifest (`.agents-flow/manifest.json`, committed; one read/write module
+`agents_flow/install/manifest.py`; JSON, UTF-8 without BOM, sorted keys):
+- `format_version` (integer, now `1`); `kit` {`version` (package version), `commit` (clone
+  commit), `dirty` (bool)}; `tools` (list); `python` (the command the launchers and safe commands
+  use, for example `python3`); `declined` (ids `<kind>:<key>:<value>` of offers the user said no
+  to; `update` does not ask them again; absent means empty).
+- `files`: project-relative path → sha256 of the whole file the kit wrote.
+- `shared`: project-relative path → {`kind`: `json` | `toml` | `markers` | `manual`, `created`
+  (bool: the kit created the file), `entries` (what the kit wrote: list of {`pointer` (JSON
+  pointer to a key or an array), `value`, and `in_array: true` only when the value is one owned
+  item of that array}), `choices` (pointer → `user` | `kit`, the user's conflict choices)}.
+- The manifest decides ownership. `update` removes the entries the kit wrote before and no
+  longer writes, and puts back a kit entry the user deleted (shown in the plan). Dev installs
+  made before the manifest are not migrated.
+- A kit file the user edited (hash differs) is a conflict with a diff: keep yours (default) or
+  take the kit's. `--yes` keeps yours and reports it. No side files.
+- `.agents-flow/state/pending.json` (git-ignored, same module): `format_version`, `created` (the
+  shared files an unfinished run created). Apply writes it before any write and clears it after
+  the manifest, so a rerun knows what it created.
+- `.agents-flow/state/machine.json` (git-ignored, same module): `format_version`, `python_path`
+  (absolute), `project_root` (absolute). Codex hook commands use them. `status` flags a
+  different machine; `update` regenerates the machine paths.
+- `.codex/hooks.json` holds absolute paths: the kit git-ignores it when it creates it; each
+  machine runs `update`. A tracked file stays tracked, with a warning.
+
+Merges into user files (`agents_flow/install/merge/`):
+- `AGENTS.md`: the kit text between `<!-- agents-flow:begin -->` and `<!-- agents-flow:end -->`
+  at the top; the project text stays below. The plan warns above 32 KiB (Codex cuts the end).
+- `CLAUDE.md`: created as `@AGENTS.md`, or `@AGENTS.md` is added as its first line. A project
+  with only a `CLAUDE.md` with content gets an offer to move that content into `AGENTS.md` below
+  the block (OpenCode ignores `CLAUDE.md` when `AGENTS.md` exists).
+- `.gitignore`: a block between `# agents-flow:begin` and `# agents-flow:end` lines.
+- Tool configs (JSON, TOML): a project value that differs from a kit value is a conflict, not an
+  error; the plan shows what the user loses; the default keeps the user's value; the choice goes
+  to the manifest. A Codex `[sandbox_workspace_write]` table takes the kit key inside it.
+- JSONC, or JSON with comments, is not rewritten: the plan prints the snippet, the manifest marks
+  the file `manual`, `status` checks it.
+- Every merged result is parsed back before any write (`json`, `tomllib`, markers). A rewrite
+  keeps indent, key order, line endings and the absence of a BOM.
+
+Project choices at install:
+- `install` runs `repo_map`; found test, lint and format commands and migration folders the kit
+  globs miss are offered one by one with `file:line`. `--yes` accepts none and lists them in the
+  report. `update` offers only new ones.
+- One model offer: keep the default tiers, or set `[tiers.<tool>]`. `--yes` keeps the defaults.
+
+Uninstall:
+- Removes the kit files (asks for edited ones), the kit entries in shared files, the `AGENTS.md`
+  block, `runtime/`, `state/`, `rules/`, `rules.toml` and the manifest. Keeps `docs/` and
+  `.agents-flow/config.toml`. A shared file the kit created and left empty is deleted.
 
 ## Hook capabilities
 Checked 2026-11-25 against the current docs (Sources: Claude Code hooks, Codex hooks, OpenCode
@@ -300,7 +393,8 @@ Neutral rules the runtime applies:
 - Inside a target project, `.agents-flow/` holds: `runtime/` (the vendored code: `run.py` and
   the `agents_flow` packages that hooks and skill scripts import, without `render/` and
   `definitions/`), `rules.toml` (copy of the permission rules the hooks read), `rules/` (path rule
-  sources), `config.toml` (project config), `state/` (per-session state, git-ignored).
+  sources), `config.toml` (project config), `manifest.json` (what the kit owns, committed),
+  `state/` (git-ignored: per-session state, `machine.json`, `pending.json`).
 - `scripts/`: thin entry points. `tests/`: mirrors `agents_flow/`.
 - `docs/`: this file, `work/` (active stages), `history.md`.
 
@@ -353,7 +447,7 @@ Folders are created by the stage that first uses them.
     `work_file`, `work_format`), which `definitions/` and `skill_scripts/` import.
   - `.agents-flow/hooks/` also holds `skill_scripts/`; rename the folder or document it.
   - One module for the literal test pattern (`skill_scripts/repo/proposal.py` writes it,
-    `install/approved_commands.py` reads it back); one module for doc paths.
+    `permissions/approved_commands.py` reads it back); one module for doc paths.
   - `[safe_commands]` lists the launchers by hand; the installer could generate them.
 - Stage 5: done (see `docs/history.md`). Shell writes in the decision gate,
   `.agents-flow/runtime/` layout, `formats/` package, one source for doc paths and the test
@@ -367,9 +461,21 @@ Folders are created by the stage that first uses them.
     SessionStart hint lead it to load the `autonomous` skill, and the Stop hook then holds it.
     This is by design; keep scratch work files interactive unless the test needs the mode.
   Moved to the installer: `[safe_commands]` generation.
-- Final stage, after stage 5: the full installer (dry-run diff, hash manifest, update,
-  uninstall, model offer, `AGENTS.md` marker merge, git pre-commit hook, `quality_gate.py` port).
-  Stage 2 ships only a dev install into a scratch project, to test hooks in each real tool.
+- Stage 6: done (see `docs/history.md`). The full installer (see "Installer"). Facts from the
+  real runs (a copy of a real project with its own `AGENTS.md` and `.claude/settings.json`):
+  - Claude and OpenCode load the kit after `install`; the hooks run, push and `.env` are gated;
+    `update` after a kit change rewrites only the changed files; `uninstall` leaves no kit file.
+  - Codex loads agents and skills at once; its rules apply after project trust, its hooks after
+    the user approves them in `/hooks` (then the hook blocks push and shell reads of `.env`).
+    `.codex/hooks.json` and `machine.json` are git-ignored, so a fresh clone runs `update`, which
+    recreates only those two files.
+  - A kit `AGENTS.md` checked out with CRLF must be read as LF, or every `update` rewrites the block.
+  - Console output on Windows (cp1252) needs `backslashreplace`, or a diff with a BOM crashes.
+  Open items:
+  - The JSON merge expands one-line arrays and objects to the file's indent; after `uninstall`
+    the content is equal but the layout differs (`git diff` shows it).
+  - `status` compares clone commit and dirty flag; uncommitted kit changes in the clone read as
+    the same version.
   Install facts from stage 2 real runs:
   - Codex runs hooks without the user's PATH: the hook command needs absolute Python and script
     paths, plus a `commandWindows` PowerShell wrapper on Windows. These paths are per machine,
@@ -377,6 +483,8 @@ Folders are created by the stage that first uses them.
   - Codex loads project hooks only after project trust and a `/hooks` approval per hook; any
     command change needs a new approval. Its sandbox fails in `%TEMP%`.
   - Tool config JSON is UTF-8 without BOM (Codex rejects a BOM).
+- Stage 7: quality gate in the kit: port `~/.claude/hooks/quality_gate.py` with stack-aware rules
+  (D4) and a git pre-commit hook the installer offers.
 - Later stage: visibility for the user (Claude status line with context % and cost, token usage
   report per agent, command and retry) and more automations.
 

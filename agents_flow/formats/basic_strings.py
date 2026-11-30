@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+BOM = "\ufeff"  # byte order mark; tools differ on accepting it, so readers strip it
+
 KEY_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 NAMED_ESCAPES = {
     "\\": "\\\\",

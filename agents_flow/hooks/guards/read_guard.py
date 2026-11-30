@@ -1,6 +1,7 @@
 """Read guard: a read of a secret, or a whole-file read of a generated or large file, is blocked.
 
-Secrets are the `[secrets]` paths of the vendored `rules.toml` (see `secret_paths.py`); any read
+Secrets are the `[secrets]` paths of the vendored `rules.toml` with the project's additions and
+exceptions (see `secret_paths.py`); any read
 of one is blocked, by a read tool or by a shell command that reads or copies files.
 Generated and large files: covers read tools and, because Codex has no read tool, shell reads with
 `cat`, `type` and `Get-Content`. A read with a line range, or a shell read piped into another
@@ -70,7 +71,7 @@ def secret_refusal(paths: list[str], event: HookEvent, context: HookContext) -> 
     """Block on the first secret path; allow when there is none."""
     if not paths:
         return Decision.allow()
-    secrets = load_secrets(context.root)
+    secrets = load_secrets(context.root, context.config.permissions)
     for path in paths:
         rel = relative(path, event.cwd, context.root)
         if is_secret(rel, secrets):

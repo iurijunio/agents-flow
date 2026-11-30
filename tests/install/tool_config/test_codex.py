@@ -1,16 +1,19 @@
 import base64
 import json
 
+from agents_flow.install.merge.prior import PriorState
 from agents_flow.install.tool_config.codex import (
     EVENTS,
     HOOKS_FILE,
     RULES_FILE,
     files,
+    merge,
     pattern_text,
     rules_text,
     windows_command,
 )
 from agents_flow.install.tool_config.codex_config import CONFIG_FILE
+from agents_flow.install.tool_config.request import ConfigRequest
 from tests.install.tool_config.rules_data import PERMISSIONS, RULES_ONLY
 
 
@@ -36,9 +39,10 @@ def test_safe_commands_come_first_as_allow():
 
 def test_files_write_rules_and_hooks(tmp_path):
     (tmp_path / ".codex").mkdir()
-    (tmp_path / HOOKS_FILE).write_text(json.dumps({"description": "mine"}), encoding="utf-8")
+    (tmp_path / HOOKS_FILE).write_text(json.dumps({"description": "mine"}), encoding="utf-8", newline="")
     rules, hooks, config = files(tmp_path, PERMISSIONS, "python3")
     assert rules.path == RULES_FILE
+    assert hooks.path == HOOKS_FILE
     assert config.path == CONFIG_FILE
     data = json.loads(hooks.content)
     assert data["description"] == "mine"
@@ -50,11 +54,24 @@ def test_files_write_rules_and_hooks(tmp_path):
     assert hook["commandWindows"].startswith("powershell.exe -NoProfile -NonInteractive -EncodedCommand ")
 
 
-def test_reinstall_replaces_the_kit_group(tmp_path):
-    first = files(tmp_path, PERMISSIONS, "python3")[1]
-    (tmp_path / ".codex").mkdir()
-    (tmp_path / HOOKS_FILE).write_text(first.content, encoding="utf-8")
-    assert files(tmp_path, PERMISSIONS, "python3")[1].content == first.content
+def test_reinstall_changes_only_the_rules_file(tmp_path):
+    for file in files(tmp_path, PERMISSIONS, "python3"):
+        (tmp_path / file.path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / file.path).write_text(file.content, encoding="utf-8", newline="")
+    assert [file.path for file in files(tmp_path, PERMISSIONS, "python3")] == [RULES_FILE]
+
+
+def test_uninstall_removes_the_files_the_kit_created(tmp_path):
+    first = merge(ConfigRequest(tmp_path, PERMISSIONS, "python3"))
+    for result in first.merges:
+        (tmp_path / result.path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / result.path).write_text(result.after, encoding="utf-8", newline="")
+    priors = {result.path: PriorState(result.entries, created=True) for result in first.merges}
+    removed = merge(ConfigRequest(tmp_path, PERMISSIONS, "python3", priors, uninstall=True))
+    assert [(result.path, result.after) for result in removed.merges] == [
+        (str(HOOKS_FILE), None),
+        (str(CONFIG_FILE), None),
+    ]
 
 
 def test_windows_command_keeps_the_exit_code_and_escapes_quotes(tmp_path):

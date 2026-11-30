@@ -1,6 +1,6 @@
 """Native permission rules (`rules.toml`): the validated form, its reader and the format version.
 
-Contract: "Permission rules format" in docs/design.md. Only format 2 is read. The installer renders
+Contract: "Permission rules format" in docs/design.md. Only format 3 is read. The installer renders
 the whole set into each tool's config; the hooks read the D2 rules and the secrets from the
 vendored copy.
 """
@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
+from agents_flow.formats.rule_id import RULE_ID
 from agents_flow.permissions.fields import RulesError, check_table, choice, required_text, string_list
 from agents_flow.permissions.tables import (
     Sandbox,
@@ -19,11 +20,11 @@ from agents_flow.permissions.tables import (
     parse_secrets,
 )
 
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 KIT_RULES = PurePosixPath("permissions", "rules.toml")
 RULES_SOURCE = PurePosixPath("kit") / KIT_RULES
 TOP_KEYS = frozenset({"format_version", "rule", "secrets", "safe_commands", "sandbox"})
-TEXT_KEYS = ("category", "effect", "reason")
+TEXT_KEYS = ("id", "category", "effect", "reason")
 LIST_KEYS = ("commands", "shell_globs", "claude_paths", "opencode_paths")
 PATTERN_KEYS = (*LIST_KEYS, "codex_prefixes")
 RULE_KEYS = frozenset({*TEXT_KEYS, *PATTERN_KEYS})
@@ -49,7 +50,10 @@ class Effect(StrEnum):
 
 @dataclass(frozen=True)
 class PermissionRule:
-    """One `[[rule]]`. `commands` are prefixes of words split by one space."""
+    """One `[[rule]]`. `commands` are prefixes of words split by one space.
+
+    `id` is required in the file; its default only keeps rules built in code short.
+    """
 
     category: Category
     effect: Effect
@@ -59,6 +63,7 @@ class PermissionRule:
     codex_prefixes: tuple[tuple[CodexWord, ...], ...] = ()
     claude_paths: tuple[str, ...] = ()
     opencode_paths: tuple[str, ...] = ()
+    id: str = ""
 
 
 @dataclass(frozen=True)
@@ -95,8 +100,10 @@ def parse_permissions(data: dict) -> PermissionSet:
     rules = data.get("rule", [])
     if not isinstance(rules, list):
         raise RulesError("rule must be an array of tables")
+    parsed = tuple(parse_rule(f"rule {index}", rule) for index, rule in enumerate(rules, start=1))
+    check_unique_ids(parsed)
     return PermissionSet(
-        rules=tuple(parse_rule(f"rule {index}", rule) for index, rule in enumerate(rules, start=1)),
+        rules=parsed,
         sandbox=parse_sandbox(data["sandbox"]),
         secrets=parse_secrets(data.get("secrets", {})),
         safe_commands=parse_safe_commands(data.get("safe_commands", {})),
@@ -110,13 +117,30 @@ def parse_rule(where: str, rule: object) -> PermissionRule:
         raise RulesError(f"{where}: needs at least one pattern key")
     texts = {key: required_text(where, table, key) for key in TEXT_KEYS}
     lists = {key: string_list(where, key, table[key]) for key in LIST_KEYS if key in table}
+    if not RULE_ID.fullmatch(texts["id"]):
+        raise RulesError(f"{where}: id '{texts['id']}' must use only a-z, 0-9 and '-'")
     return PermissionRule(
+        id=texts["id"],
         category=choice(where, Category, texts["category"]),
         effect=choice(where, Effect, texts["effect"]),
         reason=texts["reason"],
         codex_prefixes=codex_prefixes(where, table.get("codex_prefixes", [])),
         **lists,
     )
+
+
+def check_unique_ids(rules: tuple[PermissionRule, ...]) -> None:
+    """Reject a rule id used twice."""
+    seen: set[str] = set()
+    for rule in rules:
+        if rule.id in seen:
+            raise RulesError(f"rule id '{rule.id}' is used twice")
+        seen.add(rule.id)
+
+
+def rule_ids(permissions: PermissionSet) -> frozenset[str]:
+    """Every rule id of the set."""
+    return frozenset(rule.id for rule in permissions.rules)
 
 
 def codex_prefixes(where: str, value: object) -> tuple[tuple[CodexWord, ...], ...]:

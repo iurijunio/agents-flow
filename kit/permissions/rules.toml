@@ -1,6 +1,6 @@
 # Native permission rules for the decision gate (D2). Neutral source; the installer renders it
 # into each tool's config. Format: "Permission rules format" in docs/design.md.
-format_version = 2
+format_version = 3
 
 # Files no agent reads. Claude and OpenCode deny the read natively; the Codex read guard hook blocks
 # shell reads of them.
@@ -8,34 +8,24 @@ format_version = 2
 paths = [".env", ".env.*", "**/*.pem", "**/*.key", "**/id_rsa*", "secrets/**"]
 except = [".env.example"]
 
-# Commands that run without a prompt: git read-only and the skill script launchers. The test and
-# lint commands that the user approved in .agents-flow/config.toml join them at install.
+# Commands that run without a prompt: git read-only. The installer adds the skill script launchers
+# of the installed tools and the test and lint commands the user approved in .agents-flow/config.toml.
 [safe_commands]
-commands = [
-  "git status", "git diff", "git log", "git show",
-  "python .claude/skills/autonomous/scripts/work.py",
-  "python .claude/skills/clarify/scripts/work.py",
-  "python .claude/skills/prd/scripts/product.py",
-  "python .claude/skills/constitution/scripts/constitution.py",
-  "python .claude/skills/discovery/scripts/repo_map.py",
-  "python .agents/skills/autonomous/scripts/work.py",
-  "python .agents/skills/clarify/scripts/work.py",
-  "python .agents/skills/prd/scripts/product.py",
-  "python .agents/skills/constitution/scripts/constitution.py",
-  "python .agents/skills/discovery/scripts/repo_map.py",
-]
+commands = ["git status", "git diff", "git log", "git show"]
 
 [sandbox]
 mode = "workspace"
 network = false
 
 [[rule]]
+id = "push"
 category = "push"
 effect = "ask"
 reason = "Push needs the user's decision."
 commands = ["git push"]
 
 [[rule]]
+id = "branch"
 category = "branch"
 effect = "ask"
 reason = "A branch change or a history rewrite needs the user's decision."
@@ -46,6 +36,7 @@ commands = [
 ]
 
 [[rule]]
+id = "dependency"
 category = "dependency"
 effect = "ask"
 reason = "A dependency change needs the user's decision."
@@ -73,6 +64,7 @@ commands = [
 ]
 
 [[rule]]
+id = "delete"
 category = "delete"
 effect = "ask"
 reason = "A file or folder delete needs the user's decision."
@@ -81,6 +73,7 @@ commands = [
 ]
 
 [[rule]]
+id = "migration"
 category = "migration"
 effect = "ask"
 reason = "A migration needs the user's decision."
@@ -95,6 +88,7 @@ commands = [
 ]
 
 [[rule]]
+id = "schema"
 category = "migration"
 effect = "ask"
 reason = "A migration or schema change needs the user's decision."
@@ -108,6 +102,7 @@ opencode_paths = [
 
 # Deny rules stay last: OpenCode applies the last matching rule.
 [[rule]]
+id = "force-push"
 category = "push"
 effect = "deny"
 reason = "Force push is blocked. Ask the user to push."

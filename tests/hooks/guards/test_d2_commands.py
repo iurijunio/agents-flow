@@ -124,3 +124,10 @@ def test_without_rules_only_shell_cases_remain():
     assert findings("npm install x", empty) == []
     assert findings("git push --force", empty) == [Finding(FORCE_PUSH)]
     assert findings("find . -delete", empty) == [Finding(DELETE)]
+
+
+def test_rule_categories_are_recorded():
+    assert RULES.categories == frozenset(Category)
+    no_delete = command_rules(rule for rule in read_rules(RULES_FIXTURE) if rule.id != "delete")
+    assert Category.DELETE not in no_delete.categories
+    assert findings("find . -delete", no_delete) == []

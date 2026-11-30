@@ -224,3 +224,35 @@ def test_every_caller_points_to_the_runtime(target: Path):
     assert f'const ENTRY_SCRIPT = "{runtime}/run.py"' in plugin
     launchers = [*target.glob(".claude/skills/*/scripts/*.py"), *target.glob(".agents/skills/*/scripts/*.py")]
     assert launchers and all(f'"{runtime}"' in path.read_text(encoding="utf-8") for path in launchers)
+
+
+def install_with_config(tmp_path: Path, kit: Path, text: str, *extra: str) -> tuple[Path, int]:
+    project = tmp_path / "configured"
+    (project / ".agents-flow").mkdir(parents=True)
+    (project / ".agents-flow/config.toml").write_text(text, encoding="utf-8")
+    return project, main(["--kit", str(kit), "--target", str(project), "--dev-install", *extra])
+
+
+def test_rule_off_is_in_no_tool_config(tmp_path: Path, kit: Path):
+    project, code = install_with_config(tmp_path, kit, '[permissions]\noff = ["delete"]\n')
+    assert code == 0
+    claude = json.loads((project / ".claude/settings.json").read_text(encoding="utf-8"))
+    assert "Bash(rm *)" not in claude["permissions"]["ask"]
+    assert '"rm"' not in (project / ".codex/rules/agents-flow.rules").read_text(encoding="utf-8")
+    assert "rm *" not in (project / "opencode.json").read_text(encoding="utf-8")
+
+
+def test_force_push_off_fails_with_its_line(tmp_path: Path, kit: Path, capsys):
+    _, code = install_with_config(tmp_path, kit, 'format_version = 1\n[permissions]\noff = ["force-push"]\n')
+    assert code == 1
+    assert "line 3: [permissions] off: 'force-push' cannot be turned off" in capsys.readouterr().err
+
+
+def test_safe_launchers_use_the_install_python(tmp_path: Path, kit: Path):
+    project, code = install_with_config(tmp_path, kit, "", "--tools", "claude", "--python", "python3")
+    assert code == 0
+    allow = json.loads((project / ".claude/settings.json").read_text(encoding="utf-8"))["permissions"][
+        "allow"
+    ]
+    assert "Bash(python3 .claude/skills/tracker/scripts/work.py *)" in allow
+    assert not any(".agents/" in pattern for pattern in allow)

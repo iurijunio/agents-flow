@@ -6,11 +6,10 @@ The renderer reads the kit's rules with it and the path rules hook reads the ven
 from dataclasses import dataclass
 from pathlib import Path
 
+from agents_flow.formats.basic_strings import BOM
 from agents_flow.formats.definition_error import DefinitionError
 from agents_flow.formats.frontmatter import parse_document
 from agents_flow.formats.path_rule_fields import validate_rule
-
-BOM = "﻿"
 
 
 @dataclass(frozen=True)

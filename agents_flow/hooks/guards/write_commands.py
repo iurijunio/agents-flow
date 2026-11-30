@@ -128,8 +128,11 @@ def values(roles: dict[Role, list[str]], kind: Role) -> list[str]:
     return [item for value in roles.get(kind, []) for item in value.split(",") if item]
 
 
+PATH_SEPARATORS = "/\\"
+
+
 def joined(folder: str, name: str) -> str:
-    return name if folder in ("", ".") else f"{folder.rstrip('/\\')}/{name}"
+    return name if folder in ("", ".") else folder.rstrip(PATH_SEPARATORS) + "/" + name
 
 
 def base_name(path: str) -> str:

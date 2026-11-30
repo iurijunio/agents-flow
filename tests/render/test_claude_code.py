@@ -1,11 +1,14 @@
 import pytest
 
+from agents_flow.config.model import DEFAULT_TIERS
 from agents_flow.definitions.model import Access, Tier
 from agents_flow.render.claude_code import render
 
+MODELS = DEFAULT_TIERS["claude"]
+
 
 def test_render_writes_frontmatter_and_body(make_definition):
-    rendered = render(make_definition(name="finder", tier=Tier.FAST, access=Access.READ_ONLY))
+    rendered = render(make_definition(name="finder", tier=Tier.FAST, access=Access.READ_ONLY), MODELS)
     assert str(rendered.path) == ".claude/agents/finder.md"
     assert rendered.content == (
         "---\n"
@@ -24,7 +27,7 @@ def test_render_writes_frontmatter_and_body(make_definition):
     ("tier", "model"), [(Tier.FAST, "haiku"), (Tier.DEFAULT, "sonnet"), (Tier.STRONG, "opus")]
 )
 def test_tier_maps_to_model(make_definition, tier: Tier, model: str):
-    assert f'model: "{model}"\n' in render(make_definition(tier=tier)).content
+    assert f'model: "{model}"\n' in render(make_definition(tier=tier), MODELS).content
 
 
 @pytest.mark.parametrize(
@@ -36,9 +39,18 @@ def test_tier_maps_to_model(make_definition, tier: Tier, model: str):
     ],
 )
 def test_access_maps_to_tools(make_definition, access: Access, tools: str):
-    assert f'tools: "{tools}"\n' in render(make_definition(access=access)).content
+    assert f'tools: "{tools}"\n' in render(make_definition(access=access), MODELS).content
 
 
 def test_description_is_escaped(make_definition):
-    content = render(make_definition(description='Use "me"\nnow')).content
+    content = render(make_definition(description='Use "me"\nnow'), MODELS).content
     assert 'description: "Use \\"me\\"\\nnow"\n' in content
+
+
+def test_config_model_replaces_the_default(make_definition):
+    content = render(make_definition(tier=Tier.DEFAULT), {"default": "opus"}).content
+    assert 'model: "opus"\n' in content
+
+
+def test_tier_without_model_inherits(make_definition):
+    assert "model:" not in render(make_definition(tier=Tier.FAST), {"default": "opus"}).content

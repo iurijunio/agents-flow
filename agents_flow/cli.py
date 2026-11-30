@@ -4,28 +4,20 @@ import argparse
 import sys
 from pathlib import Path
 
-from agents_flow.definitions.loader import load_kit
-from agents_flow.definitions.path_rule_loader import load_path_rules
-from agents_flow.definitions.skill_loader import load_skills
+from agents_flow.config.model import ConfigError
+from agents_flow.config.store import locate_error, read_config
 from agents_flow.formats.definition_error import DefinitionError
 from agents_flow.install.dev_install import DevInstall, default_python, dev_install_files, is_inside_source
 from agents_flow.install.instructions import InstructionsError, skip_notice
-from agents_flow.install.tool_config.json_files import ConfigFileError
-from agents_flow.install.writer import write_files
+from agents_flow.install.merge.result import MergeError
+from agents_flow.install.writer import ProjectFileError, write_files
 from agents_flow.permissions.rules import RulesError
+from agents_flow.render.kit_render import render_kit
 from agents_flow.render.rendered import RenderedFile
-from agents_flow.render.targets import RENDERERS, render_all, render_rules, render_skills
+from agents_flow.render.targets import RENDERERS, parse_tools
 
 EXIT_INVALID = 1
-
-
-def parse_tools(text: str) -> tuple[str, ...]:
-    """Split a comma list of tool names. Reject unknown names."""
-    tools = tuple(dict.fromkeys(name.strip() for name in text.split(",") if name.strip()))
-    unknown = [name for name in tools if name not in RENDERERS]
-    if unknown or not tools:
-        raise argparse.ArgumentTypeError(f"choose from {', '.join(RENDERERS)}; got '{text}'")
-    return tools
+DEV_INSTALL_ERRORS = (RulesError, ConfigError, MergeError, ProjectFileError, InstructionsError)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -60,22 +52,8 @@ def report(title: str, issues: list[str]) -> int:
     return EXIT_INVALID
 
 
-def kit_files(kit: Path, tools: tuple[str, ...]) -> list[RenderedFile]:
-    """Rendered agents, skills and path rules. Raise one DefinitionError with every issue."""
-    files, issues = [], []
-    steps = ((load_kit, render_all), (load_skills, render_skills), (load_path_rules, render_rules))
-    for load, render in steps:
-        try:
-            files += render(load(kit), tools)
-        except DefinitionError as error:
-            issues += error.issues
-    if issues:
-        raise DefinitionError(issues)
-    return files
-
-
 def install_files(args: argparse.Namespace) -> list[RenderedFile]:
-    """Dev install files. Raise RulesError, ConfigFileError or InstructionsError on bad input."""
+    """Dev install files. Raise one of DEV_INSTALL_ERRORS on bad input."""
     return dev_install_files(DevInstall(args.kit, args.target, args.tools, args.python))
 
 
@@ -85,7 +63,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.dev_install and is_inside_source(args.target):
         return report("Dev install refused:", [f"{args.target} is inside the agents-flow repository"])
     try:
-        files = kit_files(args.kit, args.tools)
+        tiers = read_config(args.target).tiers
+    except ConfigError as error:
+        return report("Invalid project config:", [str(locate_error(args.target, error))])
+    try:
+        files = render_kit(args.kit, args.tools, tiers)
     except DefinitionError as error:
         return report("Invalid kit definitions:", list(error.issues))
     notice = None
@@ -93,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         notice = skip_notice(args.target)
         try:
             files += install_files(args)
-        except (RulesError, ConfigFileError, InstructionsError) as error:
+        except DEV_INSTALL_ERRORS as error:
             return report("Dev install failed:", [str(error)])
     written = write_files(args.target, files)
     print("\n".join(filter(None, [notice, f"Rendered {len(written)} files into {args.target}"])))
