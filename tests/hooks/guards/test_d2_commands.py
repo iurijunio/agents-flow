@@ -5,6 +5,7 @@ from agents_flow.hooks.guards.d2_commands import (
     FORCE_PUSH,
     INSTALL,
     MAX_DEPTH,
+    NO_VERIFY,
     PUSH,
     WHAT,
     CommandRules,
@@ -131,3 +132,17 @@ def test_rule_categories_are_recorded():
     no_delete = command_rules(rule for rule in read_rules(RULES_FIXTURE) if rule.id != "delete")
     assert Category.DELETE not in no_delete.categories
     assert findings("find . -delete", no_delete) == []
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["git commit --no-verify", "git commit -m fix -n", "git -C repo commit -nm fix", "git commit -an -m x"],
+)
+def test_commit_skipping_hooks_is_found(command):
+    assert findings(command, RULES) == [Finding(NO_VERIFY)]
+
+
+def test_no_verify_rule_off_drops_the_flag_check():
+    rules = command_rules(rule for rule in read_rules(RULES_FIXTURE) if rule.id != "no-verify")
+    assert Category.COMMIT not in rules.categories
+    assert findings("git commit --no-verify", rules) == []

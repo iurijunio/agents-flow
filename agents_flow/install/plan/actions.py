@@ -19,6 +19,8 @@ KIT_TAKEN = "kit-taken"
 USER_KEPT = "user-kept"
 UNOWNED_KEPT = "unowned-kept"
 EDITED_KEPT = "edited-kept"
+HOOK_KEPT = "hook-kept"
+REMOVE_BY_HAND = "remove-by-hand"
 
 
 @dataclass(frozen=True)
@@ -27,7 +29,9 @@ class Action:
 
     A `conflict` never writes: it reports what was kept. For a shared file conflict `pointer`
     names the key and `before`/`after` hold the user's and the kit's values as JSON. A `manual`
-    action carries the snippet the user adds in `detail`.
+    action carries the snippet the user adds in `detail` (or removes, with the note
+    `REMOVE_BY_HAND`). `git_hook`: the file is a git hook; it is made executable and its folder is
+    never pruned.
     """
 
     kind: str
@@ -38,6 +42,7 @@ class Action:
     note: str = ""
     pointer: str = ""
     detail: str = ""
+    git_hook: bool = False
 
     @property
     def writes(self) -> bool:

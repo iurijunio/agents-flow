@@ -1,4 +1,5 @@
-"""Decision gate (D2): push, package install, delete, migration or contract edit needs the user.
+"""Decision gate (D2): push, package install, delete, migration, a commit that skips the git hooks
+(`--no-verify`) or a contract edit needs the user.
 
 The call asks the user where the tool can; elsewhere it degrades to a block. The text tells the
 agent to return DECISION_NEEDED. Shell cases come from `d2_commands`, with the command prefixes of
@@ -17,10 +18,10 @@ so no native prompt stops the run: the run parks the task and goes on.
 import logging
 import re
 from collections.abc import Iterable
-from fnmatch import fnmatch
 from pathlib import PurePosixPath
 
 from agents_flow.config.paths import HISTORY_DOC, active_work_files, is_work_file, rules_path
+from agents_flow.formats.migration_paths import MIGRATION_FOLDERS, matches_contract
 from agents_flow.formats.work_file import is_autonomous, read_work_lines
 from agents_flow.hooks.events import Decision, EventKind, HookEvent, ToolCall, ToolKind
 from agents_flow.hooks.guards.d2_commands import DELETE, CommandRules, command_rules, findings
@@ -33,7 +34,6 @@ from agents_flow.permissions.rules import PermissionRule, RulesError, read_permi
 LOGGER = logging.getLogger(__name__)
 Rules = tuple[PermissionRule, ...] | None
 
-MIGRATION_FOLDERS = frozenset({"migrations", "migration", "migrate"})
 TEXT = "DECISION_NEEDED: {what}. Return DECISION_NEEDED to the user; do not work around this check."
 PARK_TEXT = (
     "DECISION_NEEDED: {what}. Autonomous run: park this task: {what}. "
@@ -82,8 +82,7 @@ def shell_reason(call: ToolCall, context: HookContext, event: HookEvent) -> str:
 
 def is_contract(rel: str, context: HookContext) -> bool:
     """True when the path matches a `contract_paths` pattern (glob, or a folder ending in '/')."""
-    patterns = context.config.contract_paths
-    return any(rel.startswith(p) if p.endswith("/") else fnmatch(rel, p) for p in patterns)
+    return matches_contract(rel, context.config.contract_paths)
 
 
 def is_migration(rel: str) -> bool:

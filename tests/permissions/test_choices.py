@@ -12,7 +12,14 @@ def test_no_choices_keep_the_set():
 
 def test_off_rules_are_dropped_in_order():
     chosen = apply_choices(KIT, PermissionChoices(off=("delete", "schema")))
-    assert [rule.id for rule in chosen.rules] == ["push", "branch", "dependency", "migration", "force-push"]
+    assert [rule.id for rule in chosen.rules] == [
+        "push",
+        "branch",
+        "dependency",
+        "migration",
+        "no-verify",
+        "force-push",
+    ]
 
 
 def test_unknown_off_id_drops_nothing():

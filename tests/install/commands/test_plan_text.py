@@ -1,7 +1,17 @@
 """Printed plan lines."""
 
 from agents_flow.install.commands.plan_text import plan_lines
-from agents_flow.install.plan.actions import CHANGE, CONFLICT, CREATE, MANUAL, SKIP, USER_KEPT, Action, Plan
+from agents_flow.install.plan.actions import (
+    CHANGE,
+    CONFLICT,
+    CREATE,
+    MANUAL,
+    REMOVE_BY_HAND,
+    SKIP,
+    USER_KEPT,
+    Action,
+    Plan,
+)
 
 
 def test_plan_lines_skip_skips_and_count() -> None:
@@ -27,3 +37,8 @@ def test_plan_lines_skip_skips_and_count() -> None:
 
 def test_empty_plan() -> None:
     assert plan_lines(Plan(())) == ["Plan: nothing to do."]
+
+
+def test_manual_removal_says_remove() -> None:
+    plan = Plan((Action(MANUAL, ".husky/pre-commit", detail="python x || exit 1", note=REMOVE_BY_HAND),))
+    assert plan_lines(plan)[1:3] == ["  remove this by hand:", "    python x || exit 1"]

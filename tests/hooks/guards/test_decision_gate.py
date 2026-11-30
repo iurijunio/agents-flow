@@ -48,6 +48,8 @@ def finished_work_file(root):
         ("python -c \"import shutil; shutil.rmtree('x')\"", "file or folder delete"),
         ("git reset --hard HEAD~1", "branch change or history rewrite"),
         ("git rebase main", "branch change or history rewrite"),
+        ("git commit --no-verify -m x", "commit that skips the git hooks"),
+        ("git add . && git commit -am fix -n", "commit that skips the git hooks"),
     ],
 )
 def test_d2_commands_ask_the_user(tmp_path, command, what):

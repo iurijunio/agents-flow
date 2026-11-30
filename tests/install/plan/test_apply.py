@@ -1,3 +1,5 @@
+import stat
+import sys
 from pathlib import Path
 
 import pytest
@@ -55,3 +57,12 @@ def test_apply_refuses_a_file_changed_after_the_plan(tmp_path: Path):
     assert not (tmp_path / "b.md").exists()
     with pytest.raises(StalePlanError, match="changed after the plan"):
         apply_plan(tmp_path, Plan((Action(CREATE, "a.md", after="x"),)))
+
+
+def test_git_hook_is_executable_and_its_folder_is_kept(tmp_path: Path):
+    apply_plan(tmp_path, Plan((Action(CREATE, "hooks/pre-commit", after="#!/bin/sh\n", git_hook=True),)))
+    hook = tmp_path / "hooks" / "pre-commit"
+    assert sys.platform == "win32" or hook.stat().st_mode & stat.S_IXUSR  # Windows keeps no exec bit
+    apply_plan(tmp_path, Plan((Action(REMOVE, "hooks/pre-commit", before="#!/bin/sh\n", git_hook=True),)))
+    assert not hook.exists()
+    assert (tmp_path / "hooks").is_dir()

@@ -1,4 +1,4 @@
-"""Edit check: format and lint only the edited file, with the config commands for its type.
+"""Format and lint one edited file with the config commands for its type.
 
 Formatting is silent unless it fails. Lint output is cut to the problem lines and their count.
 A missing command or a timeout is logged and skipped, so a broken tool never blocks an edit.
@@ -9,9 +9,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from agents_flow.hooks.events import Decision, EventKind, HookEvent, ToolKind
 from agents_flow.hooks.handlers import HookContext
-from agents_flow.hooks.project_paths import absolute, relative
 from agents_flow.hooks.shell_words import words
 
 PATH_PLACEHOLDER = "{path}"
@@ -79,16 +77,3 @@ def check_file(path: Path, rel: str, context: HookContext) -> list[str]:
         if run.ok and run.exit_code != 0:
             reports.append(report(label, problem_lines(run.output, path), rel))
     return reports
-
-
-def check_edit(event: HookEvent, context: HookContext) -> Decision:
-    """PostToolUse handler: format and lint each edited file that still exists."""
-    call = event.call
-    if event.kind is not EventKind.POST_TOOL or call is None or call.kind is not ToolKind.EDIT:
-        return Decision.allow()
-    reports = []
-    for name in call.paths:
-        path = absolute(name, event.cwd)
-        if name not in call.deleted and path.is_file():
-            reports.extend(check_file(path, relative(name, event.cwd, context.root), context))
-    return Decision.inject("\n\n".join(reports)) if reports else Decision.allow()

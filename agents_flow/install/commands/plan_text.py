@@ -2,7 +2,7 @@
 
 from agents_flow.install.commands import texts
 from agents_flow.install.commands.tool_paths import tool_label
-from agents_flow.install.plan.actions import CHANGE, CONFLICT, MANUAL, SKIP, Action, Plan
+from agents_flow.install.plan.actions import CHANGE, CONFLICT, MANUAL, REMOVE_BY_HAND, SKIP, Action, Plan
 
 
 def action_line(action: Action) -> str:
@@ -19,7 +19,8 @@ def action_lines(action: Action, with_diff: bool) -> list[str]:
     """The line of one action, then its diff or snippet when asked."""
     lines = [action_line(action)]
     if action.kind == MANUAL:
-        lines += [texts.MANUAL_HEAD, *(f"    {line}" for line in action.detail.splitlines())]
+        head = texts.MANUAL_REMOVE_HEAD if action.note == REMOVE_BY_HAND else texts.MANUAL_HEAD
+        lines += [head, *(f"    {line}" for line in action.detail.splitlines())]
     elif with_diff and action.kind in (CHANGE, CONFLICT) and action.diff and not action.pointer:
         lines += [f"    {line}" for line in action.diff.splitlines()]
     return lines

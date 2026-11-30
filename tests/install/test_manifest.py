@@ -35,7 +35,9 @@ def sample() -> Manifest:
         (OwnedEntry("/hooks/Stop", {"command": "x"}, True), OwnedEntry("/sandbox/enabled", True)),
         {"/sandbox/enabled": "user"},
     )
-    install = Install(KitVersion("0.1.0", "abc", True), ("claude", "codex"), "python3", ("test:make test",))
+    install = Install(
+        KitVersion("0.1.0", "abc", True), ("claude", "codex"), "python3", ("test:make test",), "def456", "kit"
+    )
     return Manifest(install, {".claude/agents/a.md": sha256_text("a")}, {".claude/settings.json": shared})
 
 
@@ -129,3 +131,24 @@ def test_current_machine_finds_the_interpreter(tmp_path: Path):
 def test_current_machine_rejects_an_unknown_command(tmp_path: Path):
     with pytest.raises(ManifestError, match="not found"):
         current_machine(tmp_path, "no-such-python-xyz")
+
+
+def test_manifest_without_quality_keys_reads_as_unset():
+    data = json.loads(manifest_text(sample()))
+    del data["quality_baseline"], data["pre_commit"]
+    install = parse_manifest(json.dumps(data)).install
+    assert (install.quality_baseline, install.pre_commit) == (None, "")
+
+
+def test_unset_baseline_and_no_hook_write_empty_baseline_and_no_pre_commit_key():
+    manifest = Manifest(Install(KitVersion("0.1.0", "abc"), ("claude",), "python3"))
+    data = json.loads(manifest_text(manifest))
+    assert data["quality_baseline"] == ""
+    assert "pre_commit" not in data
+
+
+def test_unknown_pre_commit_mode_is_an_error():
+    data = json.loads(manifest_text(sample()))
+    data["pre_commit"] = "sometimes"
+    with pytest.raises(ManifestError, match="pre_commit"):
+        parse_manifest(json.dumps(data))

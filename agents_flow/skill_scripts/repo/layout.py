@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from agents_flow.config.paths import CONSTITUTION_DOC
+from agents_flow.formats.migration_paths import MIGRATION_FOLDERS
 from agents_flow.skill_scripts.repo.file_scan import files_like, is_skipped
 
 RULE_FILE_GLOBS = (
@@ -28,7 +29,6 @@ RULE_FILE_GLOBS = (
     ".golangci.yml",
     "rustfmt.toml",
 )
-MIGRATION_NAMES = frozenset({"migrations", "migration", "alembic", "migrate"})
 MIGRATION_DEPTH = 4
 
 
@@ -48,7 +48,7 @@ def migration_folders(root: Path) -> list[str]:
     for folder, names, _ in os.walk(root):
         rel = Path(folder).relative_to(root)
         names[:] = sorted(name for name in names if not is_skipped(name))
-        found.extend((rel / name).as_posix() + "/" for name in names if name in MIGRATION_NAMES)
+        found.extend((rel / name).as_posix() + "/" for name in names if name in MIGRATION_FOLDERS)
         if len(rel.parts) + 1 >= MIGRATION_DEPTH:
             names[:] = []
     return sorted(found)

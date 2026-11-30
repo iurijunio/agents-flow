@@ -56,6 +56,9 @@ Run from the repo root. Dev tools live in `.venv` (git-ignored).
   `manifest.py` (manifest and machine file), `merge/` (merges into user files), `plan/` (plan,
   diff, conflicts, apply order), `commands/` (install, update, uninstall, status; all screen
   text in `commands/texts.py`); `scripts/agents_flow.py` only calls `commands/cli.py`.
+- `agents_flow/hooks/quality/`: quality gate engine (`rules/` one module per rule, legacy
+  compare, report); `install/pre_commit.py`: the git pre-commit hook; rule ids in
+  `formats/quality_rules.py`.
 - `agents_flow/permissions/rules.py`: reads `kit/permissions/rules.toml`.
 - `agents_flow/cli.py`: argument parsing; `scripts/render.py` only calls it.
 - `tests/` mirrors `agents_flow/`. `tests/fixtures/kit/` holds fake agents; tests never read `kit/`.

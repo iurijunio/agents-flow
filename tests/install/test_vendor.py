@@ -4,6 +4,7 @@ from agents_flow.config.paths import RULES_COPY
 from agents_flow.install.dev_install import package_folder
 from agents_flow.install.vendor import (
     ENTRY_SCRIPT,
+    QUALITY_ENTRY,
     imported_modules,
     module_file,
     vendor_files,
@@ -55,3 +56,8 @@ def test_vendor_files_add_the_entry_script_and_rules():
     assert "from agents_flow.hooks.runner import main" in files[ENTRY_SCRIPT]
     assert files[RULES_COPY] == RULES_FIXTURE.read_text(encoding="utf-8")
     assert PurePosixPath(".agents-flow/runtime/agents_flow/hooks/runner.py") in files
+
+
+def test_vendor_files_add_the_quality_entry():
+    files = {file.path: file.content for file in vendor_files(SOURCE, RULES_FIXTURE)}
+    assert "from agents_flow.hooks.quality.cli import main" in files[QUALITY_ENTRY]

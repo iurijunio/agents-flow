@@ -32,6 +32,7 @@ SUPPORTED = {
     EventKind.PRE_TOOL: frozenset({Action.BLOCK, Action.ASK, Action.INJECT, Action.REWRITE}),
     EventKind.POST_TOOL: frozenset({Action.BLOCK, Action.INJECT, Action.REPLACE_OUTPUT}),
     EventKind.STOP: frozenset({Action.BLOCK, Action.INJECT}),
+    EventKind.SUBAGENT_START: frozenset(),
     EventKind.SUBAGENT_STOP: frozenset({Action.BLOCK, Action.INJECT}),
     EventKind.SESSION_START: frozenset({Action.INJECT}),
     EventKind.PRE_COMPACT: frozenset({Action.BLOCK, Action.INJECT}),

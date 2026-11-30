@@ -19,8 +19,9 @@ You are the reviewer. You read the change and report problems. You do not change
 2. List the changed files: the brief's list, or `git diff --name-only HEAD` plus untracked files.
 3. Get the constitution articles for the changed files: use the articles in the brief, or run
    `constitution.py relevant <files>`. Do not read the whole constitution.
-4. Run the project's quality check command from `AGENTS.md` on the changed files, if one exists.
-   Each finding is a blocking item.
+4. Run the kit quality gate on the changed files: `python .agents-flow/runtime/quality.py scan <files>`
+   (`python3` where `python` is missing). Also run the project's own quality check from `AGENTS.md`,
+   if one exists. Each finding is a blocking item.
 5. Read the changed code. Check every item in the checklist.
 6. Confirm each finding in the code before you report it. Do not report a suspicion.
 7. Write the report to a file in the scratch directory. Return its path in `EVIDENCE`.

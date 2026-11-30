@@ -3,15 +3,17 @@
 The plain command prefixes come from the vendored `rules.toml` (one source, see
 `agents_flow/permissions/rules.py`). This module adds what native prefix rules miss: flags after
 the prefix (`git push origin main --force`), git global options before the subcommand, package
-runners (`npx`, `uvx`, ...), and deletes run through `bash -c`, `pwsh -Command`, `cmd /c`,
-`find -delete` or inline `python -c` / `node -e` code. Those extra cases follow their category: when
-the project turned every rule of a category off, they stop too (a forced push always counts).
+runners (`npx`, `uvx`, ...), `git commit` flags that skip the hooks (`no_verify`), and deletes run
+through `bash -c`, `pwsh -Command`, `cmd /c`, `find -delete` or inline `python -c` / `node -e`
+code. Those extra cases follow their category: when the project turned every rule of a category
+off, they stop too (a forced push always counts).
 """
 
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from agents_flow.hooks.guards.no_verify import skips_hooks
 from agents_flow.hooks.shell_words import operands, stages
 from agents_flow.permissions.rules import Category, PermissionRule
 
@@ -19,12 +21,14 @@ PUSH = "git push"
 FORCE_PUSH = "git force push"
 INSTALL = "package install"
 DELETE = "file or folder delete"
+NO_VERIFY = "commit that skips the git hooks"
 WHAT = {
     Category.PUSH: PUSH,
     Category.BRANCH: "branch change or history rewrite",
     Category.DEPENDENCY: INSTALL,
     Category.DELETE: DELETE,
     Category.MIGRATION: "migration",
+    Category.COMMIT: NO_VERIFY,
 }
 RUNNERS = frozenset({"npx", "bunx", "uvx", "pnpx"})
 RUNNER_VERBS = {"pnpm": "dlx", "yarn": "dlx", "bun": "x", "pipx": "run", "npm": "exec", "uv": "tool"}
@@ -117,6 +121,12 @@ def is_force_push(stage: list[str]) -> bool:
     return subcommand == "push" and any(word in FORCE_FLAGS or word.startswith("+") for word in arguments)
 
 
+def is_no_verify(stage: list[str]) -> bool:
+    """`git commit` with `--no-verify` or `-n` anywhere, also inside a short flag group."""
+    subcommand, arguments = git_subcommand(stage)
+    return subcommand == "commit" and skips_hooks(arguments)
+
+
 def prefix_end(keys: tuple[str, ...], prefix: Prefix) -> int | None:
     """Index after the prefix in the stage, skipping flags between its words (`npm -g i`), else None."""
     index = 0
@@ -171,6 +181,8 @@ def stage_findings(stage: list[str], rules: CommandRules, depth: int) -> list[Fi
     stage = without_git_options(program(stage))
     if is_force_push(stage):
         return [Finding(FORCE_PUSH)]
+    if is_no_verify(stage) and Category.COMMIT in rules.categories:
+        return [Finding(NO_VERIFY)]
     if found := rule_finding(stage, rules):
         return [found]
     if is_runner(stage) and Category.DEPENDENCY in rules.categories:

@@ -3,8 +3,8 @@
 The file belongs to the user, so the installer never writes it whole (`store.config_text`). It
 sets a top-level list key (one line in place of the old value, or before the first table when
 absent) and sets keys of a table (in place when the key exists, after the table's last line, or
-in a new table at the end). Line endings and a BOM are kept. The result is parsed back with
-`store.parse_config_text` before it is returned.
+in a new table at the end); a table value is a string or a boolean. Line endings and a BOM are
+kept. The result is parsed back with `store.parse_config_text` before it is returned.
 """
 
 import re
@@ -14,9 +14,10 @@ from dataclasses import dataclass, field
 from agents_flow.config.key_lines import exact_line
 from agents_flow.config.model import FORMAT_VERSION
 from agents_flow.config.store import parse_config_text, toml_list, toml_pairs
-from agents_flow.formats.basic_strings import BOM
+from agents_flow.formats.basic_strings import BOM, checked_key
 
 HEADER = re.compile(r"^\s*\[")
+TableValue = str | bool
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class ConfigAdditions:
     """Items to set. `lists`: top-level key -> whole new list. `tables`: table name -> keys."""
 
     lists: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    tables: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    tables: Mapping[str, Mapping[str, TableValue]] = field(default_factory=dict)
 
     @property
     def empty(self) -> bool:
@@ -91,9 +92,17 @@ def bracket_depth(text: str) -> int:
     return depth
 
 
-def with_table_key(lines: list[str], table: str, key: str, value: str) -> list[str]:
-    """Set `key` in `[table]`: replace its line, add it after the table, or append the table."""
+def pair_line(key: str, value: TableValue) -> str:
+    """`key = "value"` for a string, `key = true` or `key = false` for a boolean."""
+    if isinstance(value, bool):
+        return f"{checked_key(key)} = {'true' if value else 'false'}"
     (line,) = toml_pairs({key: value})
+    return line
+
+
+def with_table_key(lines: list[str], table: str, key: str, value: TableValue) -> list[str]:
+    """Set `key` in `[table]`: replace its line, add it after the table, or append the table."""
+    line = pair_line(key, value)
     text = "\n".join(lines)
     existing = exact_line(text, f"{table}.{key}")
     if existing is not None:

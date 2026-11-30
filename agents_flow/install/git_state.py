@@ -51,6 +51,11 @@ def is_tracked(target: Path, path: str) -> bool:
     return git(target, "ls-files", "--error-unmatch", "--", path) is not None
 
 
+def head_commit(folder: Path) -> str:
+    """The commit HEAD points to, or "" when there is none (no commit, or not a repository)."""
+    return (git(folder, "rev-parse", "--verify", "--quiet", "HEAD") or "").strip()
+
+
 def clone_version(clone: Path) -> KitVersion:
     """Package version from `pyproject.toml`, the clone commit and whether the clone has changes."""
     try:

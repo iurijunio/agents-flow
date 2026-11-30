@@ -11,6 +11,10 @@ DEFAULT_ENVELOPE_CHAR_CAP = 1500
 DEFAULT_RESPONSE_CHAR_CAP = 2000
 DEFAULT_FILTER_LINE_CAP = 60
 DEFAULT_SEARCH_LINE_CAP = 50
+DEFAULT_FILE_LINES = 500
+DEFAULT_FUNCTION_LINES = 40
+DEFAULT_TEST_FUNCTION_LINES = 60
+DEFAULT_PARAMS = 5
 DEFAULT_TEST_PATTERNS = (
     r"\bpytest\b",
     r"\b(npm|pnpm|yarn|bun) (run )?test\b",
@@ -40,6 +44,19 @@ class PermissionChoices:
 
 
 @dataclass(frozen=True)
+class QualityConfig:
+    """`[quality]`: the quality gate switch, its limits, the English rule and the rule ids turned off."""
+
+    enabled: bool = True
+    file_lines: int = DEFAULT_FILE_LINES
+    function_lines: int = DEFAULT_FUNCTION_LINES
+    test_function_lines: int = DEFAULT_TEST_FUNCTION_LINES
+    params: int = DEFAULT_PARAMS
+    english: bool = False
+    off: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Config:
     """Settings the renderer and the hooks read. Every field has a default.
 
@@ -63,6 +80,7 @@ class Config:
     filter_line_cap: int = DEFAULT_FILTER_LINE_CAP
     search_line_cap: int = DEFAULT_SEARCH_LINE_CAP
     permissions: PermissionChoices = field(default_factory=PermissionChoices)
+    quality: QualityConfig = field(default_factory=QualityConfig)
 
 
 class ConfigError(Exception):

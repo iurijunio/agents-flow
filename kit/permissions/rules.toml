@@ -100,6 +100,14 @@ opencode_paths = [
   "schema.prisma", "*/schema.prisma", "db/schema.rb", "*/db/schema.rb",
 ]
 
+[[rule]]
+id = "no-verify"
+category = "commit"
+effect = "ask"
+reason = "A commit that skips the git hooks (and the quality gate) needs the user's decision."
+shell_globs = ["git commit *--no-veri*", "git commit -n*", "git commit * -n*"]
+codex_prefixes = [["git", "commit", ["--no-verify", "-n"]]]
+
 # Deny rules stay last: OpenCode applies the last matching rule.
 [[rule]]
 id = "force-push"

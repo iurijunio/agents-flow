@@ -26,7 +26,10 @@ Approved design of the kit. Change a section only after the user approves the ch
   errors, duplication, pinned dependencies, English, clean root) plus spec compliance and junk
   detection. When the kit reviewer ships, ask the user to update the global `~/.claude/CLAUDE.md`
   rule that requires the old agent. Port `~/.claude/hooks/quality_gate.py` into the kit where it
-  fits (rules must become stack-aware).
+  fits (rules must become stack-aware). Stage 7 ports it (see "Quality gate"). After its real
+  runs, the global gate skips projects with `.agents-flow/manifest.json`, and `~/.claude/CLAUDE.md`
+  says: kit projects use the kit gate and the kit `reviewer`; other projects keep `.quality-gate`
+  and `architecture-reviewer`.
 - **D5 — Own output filter, no RTK.** The kit filters command and search output with its own hook
   (errors, failures, summary, full-log path). RTK has no documented hook on native Windows
   PowerShell, and a foreign binary is a dependency the user must approve. A shell file read
@@ -161,10 +164,10 @@ carry it into target projects.
   any level and an unsupported `format_version` are errors. Format 3 adds the rule `id`.
 - Each `[[rule]]`:
   - `id`: `[a-z0-9-]`, unique in the file. Required. Kit ids: `push`, `branch`, `dependency`,
-    `delete`, `migration` (commands), `schema` (migration and schema paths), `force-push`. The
-    project config turns a rule off by its id; `force-push` cannot be turned off.
-  - `category`: `push` | `branch` (also history rewrite) | `dependency` | `delete` | `migration` (includes schema files).
-    Required.
+    `delete`, `migration` (commands), `schema` (migration and schema paths), `no-verify`,
+    `force-push`. The project config turns a rule off by its id; `force-push` cannot be turned off.
+  - `category`: `push` | `branch` (also history rewrite) | `dependency` | `delete` | `migration` (includes schema files)
+    | `commit` (a commit that skips the git hooks). Required.
   - `effect`: `ask` | `deny`. Required.
   - `reason`: one sentence. Required. Codex renders it as `justification`; Claude and OpenCode
     have no field for it and drop it.
@@ -189,6 +192,9 @@ carry it into target projects.
   never drops to a kit `ask`, and `deny` rules stay last in `rules.toml`.
 - Not expressible natively, left to the decision-gate hook: Codex `apply_patch` edits and deletes,
   flags after a Codex prefix, `git -C <dir> push`, wrapper runners, delete scripts.
+- `no-verify` (`ask`, category `commit`): `git commit --no-verify` or `-n`, also inside a short
+  flag group (`-nm`). Claude and OpenCode use `shell_globs`; Codex has a prefix for the flag right
+  after `commit`, and the decision gate catches the flag anywhere else in the command.
 - `[secrets]` `paths` (globs) and `except` (globs). Kit list: `.env`, `.env.*`, `**/*.pem`,
   `**/*.key`, `**/id_rsa*`, `secrets/**`; except `.env.example`. Rendered: Claude
   `Read(./<glob>)` deny, then each exception as a later `Read(!/<glob>)` deny; OpenCode `read` deny with the exceptions as later `allow`; Codex has no
@@ -224,7 +230,91 @@ carry it into target projects.
 - `[permissions]`: `off` (list of rule ids from `rules.toml`; `force-push` or an unknown id is an
   error), `secrets_add`, `secrets_except` (glob lists). The install plan shows the protection the
   user loses.
+- `[quality]` (see "Quality gate"): `enabled` (default `true`), `file_lines` (500),
+  `function_lines` (40), `test_function_lines` (60), `params` (5), `english` (`false`), `off`
+  (list of quality rule ids, default empty). Limits are positive integers; an unknown rule id is
+  an error. Defaults live in `config/model.py`.
 - A bad key or value is an error that names the key and its line; `status` reports it.
+
+## Quality gate
+Blocks code that breaks the size and shape limits, without forcing a rewrite of legacy code.
+Port of `~/.claude/hooks/quality_gate.py` (D4).
+
+Rules (ids are the names used in `[quality] off` and in every message):
+- Python, parsed with `ast`, one module per rule:
+  - `file-lines`: file length over `file_lines`.
+  - `function-lines`: function length over `function_lines`, or `test_function_lines` in a test
+    file (`tests/` folder or `test_*.py`).
+  - `params`: more than `params` parameters, without `self` and `cls`; test files are exempt.
+  - `swallowed-except`: bare `except:`, or a handler whose body is only `pass`, `continue`,
+    `break`, `return None` or a constant, unless its line has `# swallow: <reason>`.
+  - `private-use`: a `_name` imported from another module, or `module._name` on an imported
+    module (dunder names are public).
+  - `import-alias`: an alias of 3 or fewer characters, except `np`, `pd`, `pl`, `plt`.
+  - `english`: non-ASCII text in a name, comment or docstring. Off unless `english = true`.
+  - A Python file that does not parse gets `file-lines` and one `syntax` finding; no other rule
+    runs. `syntax` cannot be turned off.
+- Other languages: `file-lines` only. Code extensions (fixed list): `py`, `js`, `jsx`, `mjs`,
+  `cjs`, `ts`, `tsx`, `vue`, `svelte`, `go`, `rs`, `java`, `kt`, `kts`, `scala`, `swift`, `c`,
+  `h`, `cc`, `cpp`, `hpp`, `cs`, `rb`, `php`, `dart`, `lua`, `sh`, `ps1`. Function and parameter
+  rules for these come from the project linter that the edit check already runs; the kit never
+  edits linter config.
+- Skipped paths: git-ignored files, any `vendor/`, `node_modules/`, `dist/`, `build/` folder,
+  migration paths (the kit migration globs plus `contract_paths`), lockfiles, `.agents-flow/`, and
+  files the manifest lists as kit-written.
+
+Legacy code:
+- The manifest records `quality_baseline`: the commit `HEAD` pointed to at the first install
+  (`update` keeps it). Empty when the repository has no commit; then every file is new.
+- A file absent from the baseline tree is new: every rule applies. A file present in it is legacy.
+- A legacy file may change but not get worse. The engine checks its `HEAD` version (in every
+  entry, pre-commit included) with the same rules and matches
+  findings by rule and symbol (qualified function name, imported name; file-level rules match by
+  rule). A new finding blocks; a match blocks when its measure (lines, parameters) grows or its
+  count for that rule and symbol grows. A legacy file missing from `HEAD` is checked as new.
+
+Engine (`agents_flow/hooks/quality/`):
+- `check_files(request) -> QualityResult`. The request holds the project root, the limits (from
+  `Config`), the project-relative paths and the content source: `worktree` (files on disk) or
+  `staged` (`git show :<path>`). The result holds the findings, each with `path`, `line`, `rule`,
+  `measure`, `limit`, `symbol`; it also takes `contract_paths` to skip. The engine reads git for the baseline, the old version and ignore rules; a
+  git failure is logged and the file is checked as new.
+- Report: at most 20 findings, one `path:line rule (measure > limit) symbol` per line (yes/no
+  rules have no measure; file-level rules no symbol), then the total
+  when it is larger, then one line: how to turn a rule off (`[quality] off = ["<id>"]` in
+  `.agents-flow/config.toml`). Paths use forward slashes.
+- `[quality] enabled = false` turns every entry off. The kit gate ignores `.quality-gate`.
+
+Entries (one engine, three ways in):
+- Edit: one PostToolUse edit handler runs format, lint and the gate on the edited files (Claude
+  `Edit`/`Write`, Codex `apply_patch`, OpenCode `edit`/`write`). Claude and Codex get a block
+  with the report; OpenCode gets the report appended to the tool result.
+- Turn end: the existing turn-end handler checks every changed code file (diff against `HEAD`
+  plus untracked), so shell writes are caught. It blocks at most twice in a row; the second block
+  tells the agent to list the open findings for the user, and the third stop passes with no text
+  (a text at a Claude stop makes the agent go on, which restarts the blocks). Claude and Codex only
+  (OpenCode has no Stop block).
+- Subagent: SubagentStart records the sha256 of each changed code file; SubagentStop checks the
+  files new or changed since then (all changed code files when no start was recorded) and blocks
+  the return with the report. Claude and Codex.
+- Command: `python .agents-flow/runtime/quality.py scan <paths>` (worktree) and `... pre-commit`
+  (staged files). Exit 0 clean, 1 findings, 2 usage error. The `reviewer` runs `scan` on the
+  changed files.
+
+Pre-commit hook:
+- The installer offers it with one question; `--yes` does not install it and the report lists
+  the offer; `update` asks only when it is missing and not declined.
+- Path: `git rev-parse --git-path hooks` + `/pre-commit` (honors `core.hooksPath` and worktrees).
+  It is never versioned: a hooks folder inside the work tree that git does not ignore (for
+  example `.husky/`) is treated like an existing hook.
+- Kit hook text: a `sh` script with the marker line `# agents-flow:pre-commit` that runs
+  `"<absolute python>" .agents-flow/runtime/quality.py pre-commit`. Each machine runs `update`,
+  which rewrites it when the Python path in `machine.json` changes.
+- An existing hook is never overwritten: the plan prints the line to add (with the manifest
+  `python` command, since that file may be versioned), the manifest marks it `manual`, `status`
+  checks the line is present. A hooks folder outside the target is also `manual`.
+- `uninstall` deletes the hook only when it has the marker; for `manual` it prints the line to
+  remove.
 
 ## Installer
 Entry and commands:
@@ -242,14 +332,17 @@ Entry and commands:
 - Order: check every path and parse every merged result, then write the files, then write the
   manifest last. A rerun after a failure is safe.
 - `status`: installed and clone kit versions, edited or missing kit files, another machine,
-  missing manual snippets, bad config keys. Exit 0 clean, 1 drift.
+  missing manual snippets, a missing or stale pre-commit hook (or its missing manual line), bad
+  config keys. Exit 0 clean, 1 drift.
 
 Manifest (`.agents-flow/manifest.json`, committed; one read/write module
 `agents_flow/install/manifest.py`; JSON, UTF-8 without BOM, sorted keys):
 - `format_version` (integer, now `1`); `kit` {`version` (package version), `commit` (clone
   commit), `dirty` (bool)}; `tools` (list); `python` (the command the launchers and safe commands
   use, for example `python3`); `declined` (ids `<kind>:<key>:<value>` of offers the user said no
-  to; `update` does not ask them again; absent means empty).
+  to; `update` does not ask them again; absent means empty); `quality_baseline` (commit id or
+  empty, see "Quality gate"); `pre_commit` (`kit` | `manual`; absent when not installed). The
+  pre-commit hook is not in `files`: its text holds a machine path.
 - `files`: project-relative path → sha256 of the whole file the kit wrote.
 - `shared`: project-relative path → {`kind`: `json` | `toml` | `markers` | `manual`, `created`
   (bool: the kit created the file), `entries` (what the kit wrote: list of {`pointer` (JSON
@@ -289,10 +382,15 @@ Project choices at install:
   globs miss are offered one by one with `file:line`. `--yes` accepts none and lists them in the
   report. `update` offers only new ones.
 - One model offer: keep the default tiers, or set `[tiers.<tool>]`. `--yes` keeps the defaults.
+- Pre-commit offer (see "Quality gate"); declined id `quality:pre-commit:hook`.
+- English question, asked once: check that names, comments and docstrings are English. Yes writes
+  `[quality] english = true`; no is declined id `quality:english:true`. `--yes` keeps it off and
+  lists it in the report.
 
 Uninstall:
 - Removes the kit files (asks for edited ones), the kit entries in shared files, the `AGENTS.md`
-  block, `runtime/`, `state/`, `rules/`, `rules.toml` and the manifest. Keeps `docs/` and
+  block, `runtime/`, `state/`, `rules/`, `rules.toml`, the marked pre-commit hook and the
+  manifest. Keeps `docs/` and
   `.agents-flow/config.toml`. A shared file the kit created and left empty is deleted.
 
 ## Hook capabilities
@@ -385,12 +483,15 @@ Neutral rules the runtime applies:
   `rules/` (path-scoped rules), `permissions/` (`rules.toml`, rendered into each tool config by
   the installer).
 - `agents_flow/`: Python package. Subpackages: `formats/` (file formats and path globs shared by
-  the other packages; standard library only, imports nothing else of `agents_flow`),
-  `definitions/`, `render/`, `install/`, `config/` (`.agents-flow/config.toml`, project paths
-  including the doc paths, the test pattern format), `permissions/` (`rules.toml` reader),
-  `hooks/` (hook logic; each tool config calls these modules, so hooks are tested like other
-  code), `skill_scripts/` (code the skill launchers call).
-- Inside a target project, `.agents-flow/` holds: `runtime/` (the vendored code: `run.py` and
+  the other packages, including the quality rule ids in `quality_rules.py`; standard library
+  only, imports nothing else of `agents_flow`), `definitions/`, `render/`, `install/` (the
+  pre-commit hook text, path and checks in `install/pre_commit.py`), `config/`
+  (`.agents-flow/config.toml`, project paths including the doc paths, the test pattern format),
+  `permissions/` (`rules.toml` reader), `hooks/` (hook logic; each tool config calls these
+  modules, so hooks are tested like other code; `hooks/quality/` is the gate engine with
+  `rules/` one module per rule), `skill_scripts/` (code the skill launchers call).
+- Inside a target project, `.agents-flow/` holds: `runtime/` (the vendored code: `run.py`,
+  `quality.py` (scan and pre-commit entry) and
   the `agents_flow` packages that hooks and skill scripts import, without `render/` and
   `definitions/`), `rules.toml` (copy of the permission rules the hooks read), `rules/` (path rule
   sources), `config.toml` (project config), `manifest.json` (what the kit owns, committed),
@@ -483,8 +584,24 @@ Folders are created by the stage that first uses them.
   - Codex loads project hooks only after project trust and a `/hooks` approval per hook; any
     command change needs a new approval. Its sandbox fails in `%TEMP%`.
   - Tool config JSON is UTF-8 without BOM (Codex rejects a BOM).
-- Stage 7: quality gate in the kit: port `~/.claude/hooks/quality_gate.py` with stack-aware rules
-  (D4) and a git pre-commit hook the installer offers.
+- Stage 7: done (see `docs/history.md`). The quality gate (see "Quality gate"). Facts from the real
+  runs (a copy of a real project with legacy Python code, kit `update` with the pre-commit hook):
+  - Claude, Codex and OpenCode report a new violation right after the edit (Claude and Codex as a
+    block; the file stays, since the tool already ran; OpenCode as text in the tool result). An
+    edit that does not make a legacy file worse passes in all three.
+  - Turn end (Claude, Codex) blocks twice, then ends; the subagent return is blocked in all three.
+  - A text at a Claude stop (`additionalContext`) makes the agent go on working, so the pass after
+    the blocks carries no text.
+  - The pre-commit hook refuses a bad commit from Claude, OpenCode and plain git, and a legacy file
+    made worse; `--no-verify` is stopped by the decision gate in all three tools.
+  - The Codex sandbox keeps `.git` read-only, so a Codex agent cannot commit at all.
+  - The global gate skips projects with `.agents-flow/manifest.json`; `~/.claude/CLAUDE.md` says
+    so (D4).
+  Open items:
+  - The gate assumes the kit root is the git top level (staged and changed paths); a kit in a
+    subfolder of a repository (monorepo) is not supported.
+  - `--yes` records the pre-commit and English offers as declined, so a later `update` does not
+    ask them; the installer asks the English question before the pre-commit one.
 - Later stage: visibility for the user (Claude status line with context % and cost, token usage
   report per agent, command and retry) and more automations.
 

@@ -26,7 +26,7 @@ def test_reads_the_fixture_in_file_order():
     assert rules[0] == PermissionRule(
         Category.PUSH, Effect.ASK, "Push needs the user.", commands=("git push",), id="push"
     )
-    assert [rule.id for rule in rules][-2:] == ["schema", "force-push"]
+    assert [rule.id for rule in rules][-3:] == ["schema", "no-verify", "force-push"]
     assert rules[-1].effect is Effect.DENY
     assert rules[-1].codex_prefixes == (("git", "push", ("--force", "-f")),)
 
@@ -86,5 +86,6 @@ def test_rule_ids_lists_every_id():
         "delete",
         "migration",
         "schema",
+        "no-verify",
         "force-push",
     }

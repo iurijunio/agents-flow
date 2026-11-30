@@ -3,8 +3,8 @@
 from collections.abc import Callable
 
 from agents_flow.install.commands import texts
-from agents_flow.install.commands.git_state import dirty_paths, is_git_repo
 from agents_flow.install.commands.options import Prompter, RunOptions, RunStoppedError
+from agents_flow.install.git_state import dirty_paths, is_git_repo
 from agents_flow.install.plan.actions import Plan
 from agents_flow.install.plan.apply import apply_plan
 

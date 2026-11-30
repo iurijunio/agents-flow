@@ -4,11 +4,11 @@ from agents_flow.install.commands import texts
 from agents_flow.install.commands.apply_step import Output, check_dirty, confirm_and_apply
 from agents_flow.install.commands.detect import Which, detect_tools, python_problem
 from agents_flow.install.commands.gather import CODEX_HOOKS
-from agents_flow.install.commands.git_state import clone_version
 from agents_flow.install.commands.install import Answers, Session, planned
 from agents_flow.install.commands.options import Prompter, RunOptions, RunStoppedError
 from agents_flow.install.commands.plan_text import plan_lines
 from agents_flow.install.dev_install import package_folder
+from agents_flow.install.git_state import clone_version
 from agents_flow.install.instructions import AGENTS_FILE
 from agents_flow.install.manifest import Install
 from agents_flow.install.merge.agents_md import text_size_warning

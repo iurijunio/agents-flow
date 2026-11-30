@@ -109,7 +109,7 @@ def test_declined_offer_is_not_asked_again(runner: Runner, project: Path) -> Non
     assert runner.install("--yes") == 0
     manifest = read_manifest(project)
     assert manifest is not None
-    assert manifest.install.declined == ("test:make test",)
+    assert manifest.install.declined == ("test:make test", "quality:pre-commit:hook", "quality:english:true")
     commit_all(project)
     prompter = ScriptedPrompter()
     assert runner.install("--yes", prompter=prompter) == 0

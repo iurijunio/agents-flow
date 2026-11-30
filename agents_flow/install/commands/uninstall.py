@@ -1,5 +1,9 @@
-"""`uninstall`: remove what the manifest owns; keep `docs/` and the project config."""
+"""`uninstall`: remove what the manifest owns; keep `docs/` and the project config.
 
+The pre-commit hook goes only when it has the kit marker; a manual line is printed to remove.
+"""
+
+from dataclasses import replace
 from pathlib import Path
 
 from agents_flow.install.commands import texts
@@ -8,11 +12,13 @@ from agents_flow.install.commands.gather import INSTRUCTION_PATHS, TOOL_MERGES, 
 from agents_flow.install.commands.options import Prompter, RunOptions, RunStoppedError
 from agents_flow.install.commands.plan_text import plan_lines
 from agents_flow.install.instructions import AGENTS_FILE, CLAUDE_FILE, InstructionsMerge, instruction_merges
+from agents_flow.install.manifest import Manifest
 from agents_flow.install.merge.gitignore import GITIGNORE_FILE
 from agents_flow.install.merge.result import CHOICE_KIT, MergeResult
-from agents_flow.install.plan.actions import CONFLICT, Plan
+from agents_flow.install.plan.actions import CONFLICT, Action, Plan
 from agents_flow.install.plan.choices import Choices, Previous, read_previous
 from agents_flow.install.plan.uninstall import build_uninstall_plan
+from agents_flow.install.pre_commit import hook_place, removal_actions
 from agents_flow.install.tool_config.request import ConfigRequest
 from agents_flow.permissions.rules import KIT_RULES, PermissionSet, read_permissions
 
@@ -45,7 +51,14 @@ def uninstall_plan(options: RunOptions, previous: Previous, choices: dict[str, s
     if previous.manifest is None:
         raise RunStoppedError(texts.STOP_NOT_INSTALLED)
     merges = removal_merges(options.target, previous, read_permissions(options.kit / KIT_RULES))
-    return build_uninstall_plan(options.target, previous, merges, choices)
+    plan = build_uninstall_plan(options.target, previous, merges, choices)
+    return replace(plan, actions=(*hook_removal(options.target, previous.manifest), *plan.actions))
+
+
+def hook_removal(target: Path, manifest: Manifest) -> tuple[Action, ...]:
+    """Remove the marked kit hook, or print the manual line to remove."""
+    place = hook_place(target) if manifest.install.pre_commit else None
+    return removal_actions(place, manifest.install.pre_commit) if place else ()
 
 
 def run_uninstall(options: RunOptions, prompter: Prompter, out: Output) -> int:

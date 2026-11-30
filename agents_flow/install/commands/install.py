@@ -1,7 +1,8 @@
 """`install` and `update` before the plan is applied: project questions, then the plan.
 
 `update` is the same flow on a project with a manifest: offers skip what the config has and what
-the user declined before, and the model offer is skipped.
+the user declined before, and the model offer is skipped. The quality questions (pre-commit hook,
+English rule) are in `quality_offers`; the hook action goes before the kit files.
 """
 
 from dataclasses import dataclass, replace
@@ -15,15 +16,17 @@ from agents_flow.config.store import parse_config_text, read_config_text
 from agents_flow.formats.basic_strings import BOM
 from agents_flow.install.commands import dialogs
 from agents_flow.install.commands.gather import CODEX_HOOKS, KitRequest, gather
-from agents_flow.install.commands.git_state import is_tracked
 from agents_flow.install.commands.offers import Offer, accepted_additions, found_offers
 from agents_flow.install.commands.options import Prompter, RunOptions
+from agents_flow.install.commands.quality_offers import HookSetup, QualityOffer, ask_quality
+from agents_flow.install.git_state import head_commit, is_tracked
 from agents_flow.install.instructions import claude_move_offer
 from agents_flow.install.kit_permissions import KitPermissions, kit_permissions
 from agents_flow.install.manifest import Install, current_machine
-from agents_flow.install.plan.actions import Plan, file_action
+from agents_flow.install.plan.actions import Action, Plan, file_action
 from agents_flow.install.plan.build import PlanInput, build_plan
 from agents_flow.install.plan.choices import Choices, Previous, read_previous
+from agents_flow.install.pre_commit import install_actions
 from agents_flow.permissions.rules import PermissionSet
 
 CONFIG = PurePosixPath(DATA_FOLDER, CONFIG_FILE).as_posix()
@@ -46,9 +49,10 @@ class Answers:
     config_text: str | None
     config: Config
     permissions: PermissionSet
-    declined: tuple[Offer, ...] = ()
+    declined: tuple[Offer | QualityOffer, ...] = ()
     move_claude: bool = False
     codex_hooks_tracked: bool = False
+    hook: HookSetup | None = None
 
 
 def permissions_for(session: Session, config: Config, text: str | None) -> PermissionSet:
@@ -75,26 +79,43 @@ def offered_additions(
     return additions, declined
 
 
+def previous_install(previous: Previous) -> Install | None:
+    """The install the manifest recorded, or None on a first install."""
+    return previous.manifest.install if previous.manifest else None
+
+
 def project_answers(session: Session, previous: Previous) -> Answers:
     """Run the offers and the move question; return the edited config and the answers."""
     target = session.options.target
     text, config = read_config_text(target)
     permissions = permissions_for(session, config, text)
     additions, declined = offered_additions(session, config, permissions, previous)
-    new_text = edited_config(text, additions)
+    quality = ask_quality(session.prompter, target, config, previous_install(previous))
+    tables = {**additions.tables, **quality.additions.tables}
+    new_text = edited_config(text, ConfigAdditions(additions.lists, tables))
     if new_text != text and new_text is not None:
         config = parse_config_text(new_text)
         permissions = permissions_for(session, config, new_text)
     move = dialogs.ask_move(session.prompter, claude_move_offer(target))
     tracked = "codex" in session.install.tools and is_tracked(target, CODEX_HOOKS)
-    return Answers(text, new_text, config, permissions, tuple(declined), move, tracked)
+    offers = (*declined, *quality.declined)
+    return Answers(text, new_text, config, permissions, offers, move, tracked, quality.hook)
 
 
 def recorded_install(session: Session, answers: Answers, previous: Previous) -> Install:
-    """The install to record, with every declined offer so far."""
-    before = previous.manifest.install.declined if previous.manifest else ()
+    """The install to record: every declined offer so far, the quality baseline, the hook mode.
+
+    The baseline is the commit of the first install; `update` keeps it, and an older manifest
+    without one takes the current commit.
+    """
+    earlier = previous_install(previous)
+    before = earlier.declined if earlier else ()
     declined = tuple(dict.fromkeys((*before, *(offer.ident for offer in answers.declined))))
-    return replace(session.install, declined=declined)
+    baseline = earlier.quality_baseline if earlier else None
+    if baseline is None:
+        baseline = head_commit(session.options.target)
+    mode = answers.hook.mode if answers.hook else ""
+    return replace(session.install, declined=declined, quality_baseline=baseline, pre_commit=mode)
 
 
 def kit_request(session: Session, answers: Answers) -> KitRequest:
@@ -121,7 +142,13 @@ def make_plan(session: Session, answers: Answers, previous: Previous, choices: C
     machine = current_machine(target, session.options.python)
     plan = build_plan(PlanInput(target, install, gathered.files, gathered.merges, machine, previous, choices))
     config_action = file_action(CONFIG, answers.config_before, answers.config_text)
-    return replace(plan, actions=(config_action, *plan.actions))
+    hooks = hook_actions(answers.hook, machine.python_path, session.options.python)
+    return replace(plan, actions=(config_action, *hooks, *plan.actions))
+
+
+def hook_actions(hook: HookSetup | None, python_path: str, python: str) -> tuple[Action, ...]:
+    """The pre-commit hook write, or the line to add by hand; none when no hook is set up."""
+    return install_actions(hook.place, hook.mode, python_path, python) if hook else ()
 
 
 def planned(session: Session) -> tuple[Plan, Answers]:

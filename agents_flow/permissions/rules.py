@@ -39,6 +39,7 @@ class Category(StrEnum):
     DEPENDENCY = "dependency"
     DELETE = "delete"
     MIGRATION = "migration"
+    COMMIT = "commit"
 
 
 class Effect(StrEnum):

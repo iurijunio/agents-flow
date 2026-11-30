@@ -9,6 +9,8 @@ from agents_flow.config.model import FORMAT_VERSION, TIER_NAMES, TOOLS, Config, 
 from agents_flow.config.paths import CONFIG_FILE, config_path
 from agents_flow.config.permission_choices import TABLE as PERMISSIONS_TABLE
 from agents_flow.config.permission_choices import choices_lines, parse_choices
+from agents_flow.config.quality_choices import TABLE as QUALITY_TABLE
+from agents_flow.config.quality_choices import parse_quality, quality_lines
 from agents_flow.formats.basic_strings import BOM, checked_key, quoted
 
 INT_KEYS = (
@@ -21,7 +23,9 @@ INT_KEYS = (
 )
 LIST_KEYS = ("test_patterns", "contract_paths")
 COMMAND_TABLES = {"format": "format_commands", "lint": "lint_commands"}
-KNOWN_KEYS = frozenset({"format_version", "tiers", PERMISSIONS_TABLE, *INT_KEYS, *LIST_KEYS, *COMMAND_TABLES})
+KNOWN_KEYS = frozenset(
+    {"format_version", "tiers", PERMISSIONS_TABLE, QUALITY_TABLE, *INT_KEYS, *LIST_KEYS, *COMMAND_TABLES}
+)
 
 
 def read_config(root: Path) -> Config:
@@ -83,6 +87,8 @@ def parse_config(data: dict) -> Config:
         values["tiers"] = parse_tiers(data["tiers"])
     if PERMISSIONS_TABLE in data:
         values["permissions"] = parse_choices(data[PERMISSIONS_TABLE])
+    if QUALITY_TABLE in data:
+        values["quality"] = parse_quality(data[QUALITY_TABLE])
     check_patterns(values.get("test_patterns", ()))
     return Config(**values)
 
@@ -158,6 +164,7 @@ def config_text(config: Config) -> str:
     for key, field_name in COMMAND_TABLES.items():
         lines.extend(["", f"[{key}]", *toml_pairs(getattr(config, field_name))])
     lines.extend(["", *choices_lines(config.permissions)])
+    lines.extend(["", *quality_lines(config.quality)])
     return "\n".join(lines) + "\n"
 
 

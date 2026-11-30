@@ -59,3 +59,8 @@ def test_existing_table_key_replaced() -> None:
     before = '[tiers.claude]\nfast = "haiku"\n'
     additions = ConfigAdditions(tables={"tiers.claude": {"fast": "sonnet"}})
     assert edited_config(before, additions) == '[tiers.claude]\nfast = "sonnet"\n'
+
+
+def test_boolean_table_value_is_written_bare() -> None:
+    text = edited_config("format_version = 1\n", ConfigAdditions(tables={"quality": {"english": True}}))
+    assert text == "format_version = 1\n\n[quality]\nenglish = true\n"

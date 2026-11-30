@@ -1,11 +1,14 @@
 """Apply a plan: check every path, write the files, write the manifest last."""
 
+import stat
 from pathlib import Path, PurePosixPath
 
 from agents_flow.config.paths import MANIFEST_FILE
 from agents_flow.install.manifest import clear_pending, write_pending
 from agents_flow.install.plan.actions import CREATE, REMOVE, Action, Plan
 from agents_flow.install.writer import resolve_inside
+
+EXECUTABLE = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
 
 
 class StalePlanError(ValueError):
@@ -49,12 +52,15 @@ def apply_action(action: Action, path: Path, base: Path) -> None:
     """Write the exact text of a create or change; delete for a remove."""
     if action.kind == REMOVE:
         path.unlink(missing_ok=True)
-        prune_empty_folders(path.parent, base)
+        if not action.git_hook:
+            prune_empty_folders(path.parent, base)
         return
     if action.after is None:
         raise ValueError(f"{action.kind} action for {action.path} has no text")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(action.after.encode("utf-8"))
+    if action.git_hook:
+        path.chmod(path.stat().st_mode | EXECUTABLE)
 
 
 def prune_empty_folders(folder: Path, base: Path) -> None:

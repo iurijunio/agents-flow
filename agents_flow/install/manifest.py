@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from agents_flow.config.paths import machine_path, manifest_path, state_folder
+from agents_flow.formats.manifest_view import FILES_KEY, PRE_COMMIT_KEY, QUALITY_BASELINE_KEY
 from agents_flow.install.merge.prior import CHOICES
 from agents_flow.install.merge.result import KIND_JSON, KIND_MANUAL, KIND_MARKERS, KIND_TOML, OwnedEntry
 
@@ -16,6 +17,9 @@ FORMAT_VERSION = 1
 MACHINE_FORMAT_VERSION = 1
 PENDING_FORMAT_VERSION = 1
 SHARED_KINDS = (KIND_JSON, KIND_TOML, KIND_MARKERS, KIND_MANUAL)
+PRE_COMMIT_KIT = "kit"
+PRE_COMMIT_MANUAL = "manual"
+PRE_COMMIT_MODES = (PRE_COMMIT_KIT, PRE_COMMIT_MANUAL)
 
 
 T = TypeVar("T")
@@ -36,12 +40,18 @@ class KitVersion:
 
 @dataclass(frozen=True)
 class Install:
-    """What one install was made with. `declined`: offers the user said no to, not asked again."""
+    """What one install was made with. `declined`: offers the user said no to, not asked again.
+
+    `quality_baseline`: the commit of the first install ("" without commits, None when an older
+    manifest lacks the key). `pre_commit`: `kit`, `manual`, or "" when the hook is not installed.
+    """
 
     kit: KitVersion
     tools: tuple[str, ...]
     python: str
     declined: tuple[str, ...] = ()
+    quality_baseline: str | None = None
+    pre_commit: str = ""
 
 
 @dataclass(frozen=True)
@@ -79,15 +89,18 @@ def sha256_text(text: str) -> str:
 def manifest_text(manifest: Manifest) -> str:
     """The manifest as JSON text with sorted keys."""
     install = manifest.install
-    data = {
+    data: dict[str, object] = {
         "format_version": FORMAT_VERSION,
         "kit": {"version": install.kit.version, "commit": install.kit.commit, "dirty": install.kit.dirty},
         "tools": list(install.tools),
         "python": install.python,
         "declined": list(install.declined),
-        "files": dict(manifest.files),
+        QUALITY_BASELINE_KEY: install.quality_baseline or "",
+        FILES_KEY: dict(manifest.files),
         "shared": {path: shared_data(item) for path, item in manifest.shared.items()},
     }
+    if install.pre_commit:
+        data[PRE_COMMIT_KEY] = install.pre_commit
     return json_text(data)
 
 
@@ -123,8 +136,10 @@ def parse_manifest(text: str) -> Manifest:
         tools=tuple(string_list(require(data, "tools", list, "manifest"), "tools")),
         python=require(data, "python", str, "manifest"),
         declined=tuple(string_list(optional_list(data, "declined"), "declined")),
+        quality_baseline=optional_text(data, QUALITY_BASELINE_KEY),
+        pre_commit=pre_commit_mode(data),
     )
-    files = string_map(require(data, "files", dict, "manifest"), "files")
+    files = string_map(require(data, FILES_KEY, dict, "manifest"), FILES_KEY)
     shared = {
         path: parse_shared(item, path) for path, item in require(data, "shared", dict, "manifest").items()
     }
@@ -264,6 +279,19 @@ def require(data: dict, key: str, kind: type[T], label: str) -> T:
 def optional_list(data: dict, key: str) -> list:
     """A list value that may be absent (an older manifest); absent means empty."""
     return require(data, key, list, "manifest") if key in data else []
+
+
+def optional_text(data: dict, key: str) -> str | None:
+    """A string value that may be absent (an older manifest); absent gives None."""
+    return require(data, key, str, "manifest") if key in data else None
+
+
+def pre_commit_mode(data: dict) -> str:
+    """The recorded pre-commit mode, or "" when the hook is not installed."""
+    mode = optional_text(data, PRE_COMMIT_KEY) or ""
+    if mode and mode not in PRE_COMMIT_MODES:
+        raise ManifestError(f"manifest: unknown {PRE_COMMIT_KEY} {mode!r}")
+    return mode
 
 
 def string_list(values: list, label: str) -> list[str]:
