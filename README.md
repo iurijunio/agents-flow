@@ -121,7 +121,8 @@ default = "opus"
 ```
 
 Quality rule ids: `file-lines`, `function-lines`, `params`, `swallowed-except`, `private-use`,
-`import-alias`, `english`. Permission rule ids: `push`, `branch`, `dependency`, `delete`,
+`import-alias`, `english`. `private-use` and `import-alias` are off by default; `english` is opt-in.
+Permission rule ids: `push`, `branch`, `dependency`, `delete`,
 `migration`, `schema`, `no-verify`. `status` names a bad key and its line. The full list is in
 `docs/design.md`.
 

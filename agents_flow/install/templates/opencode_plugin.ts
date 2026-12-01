@@ -17,6 +17,7 @@ function runHook(directory: string, payload: Record<string, unknown>): Promise<R
   return new Promise((resolve) => {
     const child = spawn(PYTHON[0], [...PYTHON.slice(1), join(directory, ENTRY_SCRIPT), "opencode"], {
       cwd: directory,
+      windowsHide: true,
     })
     let out = ""
     let err = ""

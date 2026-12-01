@@ -53,7 +53,7 @@ class QualityConfig:
     test_function_lines: int = DEFAULT_TEST_FUNCTION_LINES
     params: int = DEFAULT_PARAMS
     english: bool = False
-    off: tuple[str, ...] = ()
+    off: tuple[str, ...] = ("private-use", "import-alias")
 
 
 @dataclass(frozen=True)

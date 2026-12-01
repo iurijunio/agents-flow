@@ -154,7 +154,7 @@ carry it into target projects.
   `compact`. The handler also injects constitution articles whose `paths` match the edited file,
   in all three tools.
 - Kit rules: `work-file` (`docs/work/**`; this text leaves `kit/AGENTS.md`), `migrations`,
-  `tests`.
+  `tests`, `dependencies`, `secrets`.
 
 ## Permission rules format (contract between `kit/` and `agents_flow/`)
 - One file: `kit/permissions/rules.toml`, parsed with `tomllib`. It holds the native `ask`/`deny`
