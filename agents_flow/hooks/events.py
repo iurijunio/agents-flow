@@ -49,7 +49,9 @@ class ToolCall:
     `ranged` is true when a read asks for a line range. `prompt` and `subagent` are the brief and
     the agent type of a subagent call. `output` and `failed` are set after the call ran;
     `failed` is None when the tool does not say. `deleted` lists the paths an edit deletes.
-    `skill` is the name of the skill a skill call loads.
+    `skill` is the name of the skill a skill call loads. `content` is the whole text a write
+    leaves; `old_text` and `new_text` are the replacement of an edit. The three are filled before
+    the call runs, so a pre-tool hook can check the text the tool would write.
     """
 
     kind: ToolKind
@@ -63,6 +65,9 @@ class ToolCall:
     failed: bool | None = None
     deleted: tuple[str, ...] = ()
     skill: str = ""
+    content: str = ""
+    old_text: str = ""
+    new_text: str = ""
 
 
 @dataclass(frozen=True)

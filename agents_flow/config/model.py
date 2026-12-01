@@ -45,9 +45,14 @@ class PermissionChoices:
 
 @dataclass(frozen=True)
 class QualityConfig:
-    """`[quality]`: the quality gate switch, its limits, the English rule and the rule ids turned off."""
+    """`[quality]`: the gate switch, its limits, the English rule and the rule ids turned off.
+
+    `before_write` checks the text a write or edit would leave, before the tool runs, so a
+    violation never reaches the disk.
+    """
 
     enabled: bool = True
+    before_write: bool = True
     file_lines: int = DEFAULT_FILE_LINES
     function_lines: int = DEFAULT_FUNCTION_LINES
     test_function_lines: int = DEFAULT_TEST_FUNCTION_LINES

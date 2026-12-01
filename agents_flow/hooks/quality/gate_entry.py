@@ -4,9 +4,15 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from agents_flow.config.model import Config
+from agents_flow.formats.manifest_view import read_manifest_view
+from agents_flow.hooks.quality.checker import check_text
+from agents_flow.hooks.quality.content import legacy_trees, old_text
 from agents_flow.hooks.quality.engine import CheckRequest, Source, check_files
+from agents_flow.hooks.quality.git_reads import ignored
+from agents_flow.hooks.quality.model import QualityResult
+from agents_flow.hooks.quality.no_worse import worse_findings
 from agents_flow.hooks.quality.report import format_report
-from agents_flow.hooks.quality.scope import is_code_path
+from agents_flow.hooks.quality.scope import checked_paths, is_code_path
 from agents_flow.hooks.repo_files import changed_files
 
 
@@ -20,6 +26,26 @@ def gate_report(root: Path, config: Config, paths: Iterable[str], source: Source
         contract_paths=config.contract_paths,
     )
     return format_report(check_files(request))
+
+
+def gate_text(root: Path, config: Config, path: str, text: str) -> str:
+    """Report text for the content `text` would leave in `path`; empty when clean or skipped.
+
+    A legacy file is compared with its `HEAD` version, as the on-disk check does.
+    """
+    if not config.quality.enabled:
+        return ""
+    view = read_manifest_view(root)
+    if not checked_paths((path,), config.contract_paths, view.kit_files):
+        return ""
+    if ignored(root, (path,)):
+        return ""
+    found = check_text(path, text, config.quality)
+    if found:
+        trees = legacy_trees(root, view.quality_baseline)
+        old = old_text(root, trees, path)
+        found = found if old is None else worse_findings(found, check_text(path, old, config.quality))
+    return format_report(QualityResult(tuple(found))) if found else ""
 
 
 def changed_code_paths(root: Path) -> tuple[str, ...]:

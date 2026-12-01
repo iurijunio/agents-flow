@@ -56,6 +56,9 @@ def parse_call(payload: dict) -> ToolCall:
         skill=text(tool_input, "skill"),
         output=response_text(response),
         failed=isinstance(response, str) if "tool_response" in payload else None,
+        content=text(tool_input, "content"),
+        old_text=text(tool_input, "old_string"),
+        new_text=text(tool_input, "new_string"),
     )
 
 

@@ -286,6 +286,10 @@ Engine (`agents_flow/hooks/quality/`):
 - `[quality] enabled = false` turns every entry off. The kit gate ignores `.quality-gate`.
 
 Entries (one engine, three ways in):
+- Write: one PreToolUse edit handler checks the text the call would leave (Claude `Write` `content`
+  and `Edit` `old_string`/`new_string`, OpenCode `write` `content` and `edit` `oldString`/`newString`)
+  and blocks before the file changes, so the gate holds in all three tools. A `patch` carries no
+  resolved text and falls back to the PostToolUse entry. `[quality] before_write = false` turns it off.
 - Edit: one PostToolUse edit handler runs format, lint and the gate on the edited files (Claude
   `Edit`/`Write`, Codex `apply_patch`, OpenCode `edit`/`write`). Claude and Codex get a block
   with the report; OpenCode gets the report appended to the tool result.

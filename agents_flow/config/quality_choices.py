@@ -8,7 +8,7 @@ from agents_flow.formats.quality_rules import RULE_IDS
 
 TABLE = "quality"
 ENGLISH_KEY = "english"
-BOOL_KEYS = ("enabled", ENGLISH_KEY)
+BOOL_KEYS = ("enabled", "before_write", ENGLISH_KEY)
 INT_KEYS = ("file_lines", "function_lines", "test_function_lines", "params")
 OFF_KEY = "off"
 KEYS = (*BOOL_KEYS, *INT_KEYS, OFF_KEY)

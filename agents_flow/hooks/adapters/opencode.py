@@ -103,6 +103,9 @@ def parse_call(payload: dict) -> ToolCall:
         skill=text(tool_input, "id") or text(tool_input, "name"),
         output=text(payload, "output"),
         failed=call_failed(status, payload.get("exit")),
+        content=text(tool_input, "content"),
+        old_text=text(tool_input, "oldString"),
+        new_text=text(tool_input, "newString"),
     )
 
 

@@ -84,8 +84,9 @@ agent for it by name.
 - **Codex CLI:** trust the project, then open `/hooks` and approve each kit hook. Codex asks
   again after any hook change. `.codex/hooks.json` holds machine paths, so it is git-ignored.
 - **OpenCode:** no extra step. The kit plugin in `.opencode/plugins/agents-flow/` runs the hooks.
-  OpenCode cannot block after an edit or at turn end: it shows the quality gate text instead, and
-  the pre-commit hook is the last check.
+  A write or edit is checked before it lands, in all three tools: the gate blocks the call, so a
+  violation never reaches the disk. Text that cannot be known before the call (a patch) still gets
+  the post-tool check, and the pre-commit hook is the last check.
 
 ## After install
 | Command | When |
@@ -104,6 +105,7 @@ keeps it. A missing key means the default. Main keys:
 ```toml
 [quality]
 enabled = true        # the whole gate
+before_write = true   # check the text before the write lands
 file_lines = 500
 function_lines = 40
 test_function_lines = 60
