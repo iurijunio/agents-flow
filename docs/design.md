@@ -416,8 +416,29 @@ How each tool calls a hook:
   `ctx.tool.hook("execute.before"|"execute.after")`, `ctx.permission.hook("evaluate")`,
   `ctx.session.hook("prompt"|"context"|"compaction")`, `ctx.event.subscribe()` (for example
   `session.idle`). Throwing in `execute.before` blocks the call. The kit ships a thin shim that
-  spawns the Python runner with its own JSON payload (`agents_flow/hooks/adapters/opencode.py`);
-  V2 has no `$` helper, the shim manages the process itself.
+  sends each hook to the Python runner with its own JSON payload
+  (`agents_flow/hooks/adapters/opencode.py`); V2 has no `$` helper, the shim manages the process
+  itself. Every tool call runs two hooks, so a process per hook cost about 150 ms each (warm,
+  measured 2026-12-01), 300 ms per tool call. The shim therefore keeps one runner up (below).
+
+Hook worker (OpenCode shim; `agents_flow/hooks/worker.py`):
+- Transport: `run.py --worker` reads newline-delimited JSON on stdin and writes one line per
+  request on stdout. Request `{"id", "tool", "payload"}`, where `payload` is the raw hook JSON
+  text; response `{"id", "reply"}`, where `reply` is exactly what `run.py <tool>` prints for that
+  payload, so the shim keeps one reply parser. Requests are served in order; the shim matches
+  replies by id. A malformed request or a hook that raises gets an empty reply (allow) and the
+  worker goes on. Logs and stray prints go to stderr. End of stdin exits with code 0.
+- Start: the shim starts the worker in `setup`, one per plugin instance, kept for the session.
+- Timeout: 10 s per hook. A timed-out hook runs in a single spawn (`run.py opencode`), the old
+  path, which stays as the fallback; the worker keeps serving the others. Three timeouts kill the
+  worker, so a runner stuck on one request is replaced instead of kept.
+- Restart: a worker that exits sends its pending hooks to the fallback and restarts after 0.5, 2,
+  8 and 30 s. A successful reply resets the count, so scattered failures do not use it up; after
+  the fifth failure without a reply the shim stops restarting it and every hook spawns its own
+  process for the rest of the session. Hooks that arrive while no worker is up spawn too.
+- Dispose: the plugin's cleanup closes the worker's stdin (clean exit) and kills it after 1 s.
+- A kit `update` takes effect in OpenCode after a restart: the worker, like the plugin, keeps the
+  code it loaded.
 
 Common payload fields:
 - Claude Code: `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`;

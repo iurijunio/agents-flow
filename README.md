@@ -84,6 +84,8 @@ agent for it by name.
 - **Codex CLI:** trust the project, then open `/hooks` and approve each kit hook. Codex asks
   again after any hook change. `.codex/hooks.json` holds machine paths, so it is git-ignored.
 - **OpenCode:** no extra step. The kit plugin in `.opencode/plugins/agents-flow/` runs the hooks.
+  It keeps one Python hook worker up for the session; when the worker fails or times out, the
+  hook runs in its own Python process as before.
   A write or edit is checked before it lands, in all three tools: the gate blocks the call, so a
   violation never reaches the disk. Text that cannot be known before the call (a patch) still gets
   the post-tool check, and the pre-commit hook is the last check.
