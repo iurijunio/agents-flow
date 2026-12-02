@@ -60,6 +60,22 @@ def test_mark_after_an_open_task_prints_a_note(tmp_path: Path, capsys: pytest.Ca
     assert capsys.readouterr().out.splitlines() == ["OK"]
 
 
+def test_done_needs_the_listed_files(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = write_work(tmp_path, text=WORK.replace("Open task: `a.py`,", "Open task — files: `a.py`,"))
+    assert run(tmp_path, "mark", "T2", "done") == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "T2: listed file a.py is missing (build it, fix the task, or pass --missing-ok).",
+        "T2: listed file b.py is missing (build it, fix the task, or pass --missing-ok).",
+    ]
+    assert "- [ ] T2" in path.read_text(encoding="utf-8")
+    (tmp_path / "a.py").write_text("", encoding="utf-8")
+    (tmp_path / "b.py").write_text("", encoding="utf-8")
+    assert run(tmp_path, "mark", "T2", "done") == 0
+    assert run(tmp_path, "mark", "T2", "open") == 0
+    (tmp_path / "b.py").unlink()
+    assert run(tmp_path, "mark", "T2", "done", "--missing-ok") == 0
+
+
 def test_park_and_unpark(tmp_path: Path) -> None:
     path = write_work(tmp_path)
     assert run(tmp_path, "park", "T2", "needs", "a", "choice") == 0

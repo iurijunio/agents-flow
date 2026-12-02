@@ -46,3 +46,12 @@ def test_ledger_line_added_once() -> None:
     once = work_tasks.with_ledger_line(LINES, "2026-11-27 note.")
     assert once[-1] == "- 2026-11-27 note."
     assert work_tasks.with_ledger_line(once, "2026-11-27 note.") == once
+
+
+def test_listed_paths_skip_words_none_and_globs() -> None:
+    lines = [
+        "## Tasks",
+        "- [ ] T1 Build — files: `a.py`, src/b.py — tests: none (tooling)",
+        "  — done when: x — tests: src/*.py, t/test_a.py.",
+    ]
+    assert work_tasks.listed_paths(lines, "T1") == ["a.py", "src/b.py", "t/test_a.py"]

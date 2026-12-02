@@ -7,7 +7,7 @@ import argparse
 from pathlib import Path
 
 from agents_flow.config.paths import PRODUCT_DOC, WORK_FOLDER, active_work_files
-from agents_flow.skill_scripts import product_format
+from agents_flow.formats import product_format
 from agents_flow.skill_scripts.common import doc_files
 from agents_flow.skill_scripts.common.errors import UsageError
 from agents_flow.skill_scripts.common.script_io import (
@@ -49,7 +49,10 @@ def set_feature(args: argparse.Namespace, root: Path) -> int:
     """Set a feature's status and work file; a fault when an active feature has no work file."""
     lines = product_lines(root)
     work = Path(args.work).name if args.work else None
-    new = product_format.with_feature(lines, args.feature, args.status, work)
+    try:
+        new = product_format.with_feature(lines, args.feature, args.status, work)
+    except LookupError as error:
+        raise UsageError(str(error)) from error
     feature = next(item for item in product_format.features(new) if item.id == args.feature)
     if feature.status == "active" and feature.work == product_format.NO_WORK:
         return report([f"{PRODUCT}: {feature.id} active needs --work <file in {WORK_FOLDER.as_posix()}/>."])
@@ -62,7 +65,7 @@ def set_feature(args: argparse.Namespace, root: Path) -> int:
 def check(args: argparse.Namespace, root: Path) -> int:
     """Print the format faults of the product document."""
     work_names = {path.name for path in active_work_files(root)}
-    faults = product_format.product_faults(product_lines(root), work_names)
+    faults = product_format.product_faults(product_lines(root), work_names, WORK_FOLDER.as_posix())
     return report([f"{PRODUCT}: {fault}" for fault in faults])
 
 

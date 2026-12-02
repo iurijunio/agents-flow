@@ -24,6 +24,10 @@ from agents_flow.skill_scripts.common.errors import UsageError
 
 TASK_ID = re.compile(r"T\d+")
 STATE_MARKERS = {"done": DONE_TASK, "open": OPEN_TASK}
+FIELD_SEPARATOR = " — "
+PATH_FIELDS = ("files:", "tests:")
+NO_PATH = "none"
+NOT_IN_PATH = set(" *?")
 
 
 def task_start(line: str, task_id: str) -> bool:
@@ -88,6 +92,28 @@ def unparked(lines: list[str], task_id: str) -> list[str]:
     if marker == DONE_TASK:
         raise UsageError(f"task {task_id} is done, not parked")
     return marked(lines, task_id, "open")
+
+
+def task_text(lines: list[str], task_id: str) -> str:
+    """The task item with its wrapped lines joined by one space."""
+    first, last = task_span(lines, task_id)
+    return " ".join(line.strip() for line in lines[first:last])
+
+
+def field_paths(value: str) -> list[str]:
+    """The paths of one `files:` or `tests:` value; words, `none` and globs are skipped."""
+    items = (item.strip().rstrip(".").strip("`") for item in value.split(","))
+    return [item for item in items if item and item != NO_PATH and not set(item) & NOT_IN_PATH]
+
+
+def listed_paths(lines: list[str], task_id: str) -> list[str]:
+    """The paths in the task's `files:` and `tests:` fields, in order, once each."""
+    found: list[str] = []
+    for segment in task_text(lines, task_id).split(FIELD_SEPARATOR)[1:]:
+        field = next((name for name in PATH_FIELDS if segment.startswith(name)), None)
+        if field:
+            found.extend(field_paths(segment.removeprefix(field)))
+    return list(dict.fromkeys(found))
 
 
 def open_before(lines: list[str], task_id: str) -> list[str]:

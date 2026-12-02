@@ -145,7 +145,12 @@ carry it into target projects.
 - Scripts write only `docs/work/`, `docs/product.md`, `docs/constitution.md` and
   `docs/history.md`. `work close` adds the history line and deletes the work file (the D2
   exception in D3).
-- `work check` and the work file hook share `agents_flow/formats/work_format.py`.
+- `work check` and the doc format hook share `agents_flow/formats/work_format.py`; `product
+  check` and the same hook share `agents_flow/formats/product_format.py`. The hook
+  (`hooks/checks/doc_format_check.py`) checks each edited work file and `docs/product.md`.
+- Trusted marks (stage 10): `work mark T<n> done` refuses while a path in the task's `files:` or
+  `tests:` field is missing (`--missing-ok` for a task that deletes files). The PreCompact ledger
+  line cuts a task title before its first ` — ` field.
 - Feature slices (stage 9): a work file has at most 8 tasks (`work_format.TASK_CAP`); `product
   check` reports a feature name over 160 characters as too big for one feature; `work mark T<n>
   done` prints a note (exit 0) when an earlier task is still open. The planner orders tasks so the
@@ -666,6 +671,9 @@ Folders are created by the stage that first uses them.
   feature held the whole site, one work file had 18 tasks ordered by layer, nothing was visible
   until task 16, and ten finished tasks stayed uncommitted. Fix: feature slices (see "Skill
   scripts").
+- Stage 10: done (see `docs/history.md`). Found in the same portfolio-dev run: tasks marked done
+  without their listed test files, a `docs/product.md` that broke its format with no hook to see
+  it, and pre-compact titles cut mid-word. Fix: trusted marks (see "Skill scripts").
 - Later stage: visibility for the user (Claude status line with context % and cost, token usage
   report per agent, command and retry) and more automations.
 

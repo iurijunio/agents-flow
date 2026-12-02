@@ -111,7 +111,21 @@ def edit(
     return EXIT_OK
 
 
+def missing_listed(args: argparse.Namespace, root: Path) -> list[str]:
+    """Faults for the task's listed files that do not exist, when it is marked done."""
+    if args.state != "done" or args.missing_ok:
+        return []
+    lines = doc_files.read_lines(work_path(root, args.file))
+    missing = [path for path in work_tasks.listed_paths(lines, args.task) if not (root / path).exists()]
+    return [
+        f"{args.task}: listed file {path} is missing (build it, fix the task, or pass --missing-ok)."
+        for path in missing
+    ]
+
+
 def mark(args: argparse.Namespace, root: Path) -> int:
+    if faults := missing_listed(args, root):
+        return report(faults)
     return edit(
         args,
         root,
@@ -173,6 +187,9 @@ def add_commands(parser: argparse.ArgumentParser) -> None:
     marking = commands.add_parser("mark", help="set a task done or open")
     marking.add_argument("task", type=task_id)
     marking.add_argument("state", choices=sorted(work_tasks.STATE_MARKERS))
+    marking.add_argument(
+        "--missing-ok", action="store_true", help="mark done although a listed file is missing"
+    )
     add_ledger(marking)
     marking.set_defaults(run=mark)
     parking = commands.add_parser("park", help="park a task with a reason")

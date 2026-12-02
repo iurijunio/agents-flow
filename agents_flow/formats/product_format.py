@@ -1,15 +1,13 @@
 """The `docs/product.md` format of the `prd` skill: sections and the feature backlog.
 
 A feature is one `## Features` item in the form of `FORMAT_HELP`: id, name, status and the name
-of its work file (or `none`).
+of its work file (or `none`). The `product` skill script and the doc format hook share it.
 """
 
 import re
 from dataclasses import dataclass, replace
 
-from agents_flow.config.paths import WORK_FOLDER
 from agents_flow.formats.work_file import HEADING, ITEM, section_bounds
-from agents_flow.skill_scripts.common.errors import UsageError
 
 SECTIONS = ("Problem", "Users", "Goals", "Non-goals", "Constraints", "Features")
 FEATURES = "Features"
@@ -86,16 +84,14 @@ def item_faults(lines: list[str]) -> list[str]:
     return faults
 
 
-def work_faults(feature: Feature, work_names: set[str]) -> list[str]:
+def work_faults(feature: Feature, work_names: set[str], work_folder: str) -> list[str]:
     """An active feature needs the name of an existing work file."""
     if feature.status != "active":
         return []
     if feature.work == NO_WORK:
         return [f"line {feature.line}: {feature.id} is active without a work file (set work: <file>)."]
     if feature.work not in work_names:
-        return [
-            f"line {feature.line}: {feature.id} work file {feature.work} is not in {WORK_FOLDER.as_posix()}/."
-        ]
+        return [f"line {feature.line}: {feature.id} work file {feature.work} is not in {work_folder}/."]
     return []
 
 
@@ -110,19 +106,19 @@ def size_faults(feature: Feature) -> list[str]:
     ]
 
 
-def product_faults(lines: list[str], work_names: set[str]) -> list[str]:
-    """Every format fault of the product document."""
+def product_faults(lines: list[str], work_names: set[str], work_folder: str) -> list[str]:
+    """Every format fault of the product document; `work_names` are the files in `work_folder`."""
     found = features(lines)
-    linked = [fault for feature in found for fault in work_faults(feature, work_names)]
+    linked = [fault for feature in found for fault in work_faults(feature, work_names, work_folder)]
     sized = [fault for feature in found for fault in size_faults(feature)]
     return [*section_faults(lines), *item_faults(lines), *sized, *linked]
 
 
 def with_feature(lines: list[str], feature_id: str, status: str, work: str | None) -> list[str]:
-    """The lines with the feature's status (and work, when given) set; UsageError when missing."""
+    """The lines with the feature's status (and work, when given) set; LookupError when missing."""
     for first, last, text in feature_items(lines):
         feature = parse_feature(text, first + 1)
         if feature and feature.id == feature_id:
             changed = replace(feature, status=status, work=work or feature.work)
             return [*lines[:first], changed.text(), *lines[last:]]
-    raise UsageError(f"feature {feature_id} is not a well-formed line in the {FEATURES} section")
+    raise LookupError(f"feature {feature_id} is not a well-formed line in the {FEATURES} section")

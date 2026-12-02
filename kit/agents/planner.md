@@ -66,6 +66,8 @@ Scenario: <name>
 ## Rules
 - Write one scenario for each observable behavior. Each `Then` is something a test or a person can check.
 - Each task changes one set of files and has one "done when" check. Order tasks by dependency.
+- List in `files:` every file that the task creates or changes, tests included, comma-separated.
+  `work.py mark` refuses to mark the task done while one is missing.
 - Write at most 8 tasks. When the request needs more, do not write the file: return a split into
   features in `DECISION_NEEDED`.
 - Order for a visible result. The first task gives a result that a person can run or open, even

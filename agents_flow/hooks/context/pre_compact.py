@@ -17,12 +17,16 @@ from agents_flow.hooks.repo_files import changed_files
 from agents_flow.hooks.text_lists import short_list
 
 TASK_TITLE_CAP = 60
+FIELD_SEPARATOR = " — "
 LOGGER = logging.getLogger(__name__)
 
 
 def task_title(task: str) -> str:
-    """The task text before its first colon, cut to TASK_TITLE_CAP characters."""
-    return task.split(":", 1)[0].strip()[:TASK_TITLE_CAP]
+    """The task text before its first field (` — `) or colon, cut at a word within TASK_TITLE_CAP."""
+    title = task.split(FIELD_SEPARATOR, 1)[0].split(":", 1)[0].strip()
+    if len(title) <= TASK_TITLE_CAP:
+        return title
+    return title[: TASK_TITLE_CAP + 1].rsplit(" ", 1)[0]
 
 
 def snapshot_entry(changed: list[str], tasks: list[str], today: datetime.date) -> str:

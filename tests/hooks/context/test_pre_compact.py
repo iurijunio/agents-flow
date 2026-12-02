@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from agents_flow.hooks.context import pre_compact
-from agents_flow.hooks.context.pre_compact import record_snapshot, snapshot_entry, task_title
+from agents_flow.hooks.context.pre_compact import TASK_TITLE_CAP, record_snapshot, snapshot_entry, task_title
 from agents_flow.hooks.events import Action, EventKind
 from tests.formats.work_text import write_work
 from tests.hooks.hook_context import make_context, make_event
@@ -43,3 +43,12 @@ def test_snapshot_entry_format() -> None:
 
 def test_task_title_stops_at_the_colon() -> None:
     assert task_title("T2 - Guards (session B): `guards/`") == "T2 - Guards (session B)"
+
+
+def test_task_title_stops_at_the_first_field() -> None:
+    assert task_title("T11 Build the dock — files: a.ts, b.ts") == "T11 Build the dock"
+
+
+def test_long_task_title_is_cut_at_a_word() -> None:
+    title = task_title("T12 " + "word " * 20)
+    assert len(title) <= TASK_TITLE_CAP and title.endswith("word")
