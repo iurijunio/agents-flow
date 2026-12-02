@@ -22,7 +22,7 @@ INT_KEYS = (
     "search_line_cap",
 )
 LIST_KEYS = ("test_patterns", "contract_paths")
-COMMAND_TABLES = {"format": "format_commands", "lint": "lint_commands"}
+COMMAND_TABLES = {"format": "format_commands", "lint": "lint_commands", "lint_stdin": "lint_stdin_commands"}
 KNOWN_KEYS = frozenset(
     {"format_version", "tiers", PERMISSIONS_TABLE, QUALITY_TABLE, *INT_KEYS, *LIST_KEYS, *COMMAND_TABLES}
 )

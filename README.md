@@ -32,6 +32,16 @@ python scripts/agents_flow.py install --target <project>
 file to create, change or skip, with a short diff), asks, and then writes. Commit or stash your
 work first.
 
+### From the project folder
+
+`--target` is required, but `.` means the current folder. Run it from the project root, with
+`<clone>` as the path of your agents-flow clone:
+
+```
+python <clone>/scripts/agents_flow.py install --target . --dry-run
+python <clone>/scripts/agents_flow.py install --target .
+```
+
 During `install` the installer asks:
 - the test, lint and format commands and the migration folders it found, one by one;
 - the model for each tier (keep the defaults, or choose);
@@ -122,7 +132,22 @@ secrets_except = []   # globs that are not secrets
 
 [tiers.claude]        # model per tier: fast, default, strong
 default = "opus"
+
+[format]              # extension -> command with {path}, run after an edit
+ts = "prettier --write {path}"
+
+[lint]                # extension -> command with {path}, reports only, run after an edit
+ts = "eslint {path}"
+
+[lint_stdin]          # extension -> command that reads the file text from stdin
+ts = "eslint --stdin --stdin-filename {path} --format json"
 ```
+
+`[lint_stdin]` is the gate source for languages the built-in rules do not parse. It runs on the
+text before the write, so a broken TypeScript file never reaches the disk. Only errors (severity 2)
+block; warnings are ignored. A missing tool, a timeout or output that does not parse gives no
+finding, so a misconfigured linter never blocks an edit. ESLint is the reference; the same shape
+works for `ruff check --stdin-filename {path} -` or `golangci-lint run --stdin`.
 
 Quality rule ids: `file-lines`, `function-lines`, `params`, `swallowed-except`, `private-use`,
 `import-alias`, `english`. `private-use` and `import-alias` are off by default; `english` is opt-in.

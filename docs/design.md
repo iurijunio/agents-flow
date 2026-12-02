@@ -257,8 +257,10 @@ Rules (ids are the names used in `[quality] off` and in every message):
 - Other languages: `file-lines` only. Code extensions (fixed list): `py`, `js`, `jsx`, `mjs`,
   `cjs`, `ts`, `tsx`, `vue`, `svelte`, `go`, `rs`, `java`, `kt`, `kts`, `scala`, `swift`, `c`,
   `h`, `cc`, `cpp`, `hpp`, `cs`, `rb`, `php`, `dart`, `lua`, `sh`, `ps1`. Function and parameter
-  rules for these come from the project linter that the edit check already runs; the kit never
-  edits linter config.
+  rules come from the project linter when `[lint_stdin]` maps the extension: the command reads the
+  file text from stdin and names it with `{path}`; only errors (severity 2) become
+  `lint:<rule>` findings. A missing tool, a timeout or output that does not parse gives no
+  finding, so a misconfigured linter never blocks an edit. The kit never edits linter config.
 - Skipped paths: git-ignored files, any `vendor/`, `node_modules/`, `dist/`, `build/` folder,
   migration paths (the kit migration globs plus `contract_paths`), lockfiles, `.agents-flow/`, and
   files the manifest lists as kit-written.
@@ -284,6 +286,9 @@ Engine (`agents_flow/hooks/quality/`):
   when it is larger, then one line: how to turn a rule off (`[quality] off = ["<id>"]` in
   `.agents-flow/config.toml`). Paths use forward slashes.
 - `[quality] enabled = false` turns every entry off. The kit gate ignores `.quality-gate`.
+- `text_findings(root, config, path, text)` = the built-in rules plus the `[lint_stdin]` linter
+  output for that extension. The write entry runs it on the new text and on the old text, so the
+  no-worse comparison covers linter findings too.
 
 Entries (one engine, three ways in):
 - Write: one PreToolUse edit handler checks the text the call would leave (Claude `Write` `content`

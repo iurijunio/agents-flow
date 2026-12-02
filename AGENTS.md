@@ -36,7 +36,7 @@ Run from the repo root. Dev tools live in `.venv` (git-ignored).
   (use `.venv/bin/` on macOS/Linux; versions must match `pyproject.toml`).
 - Tests: `.venv/Scripts/python -m pytest -q`. One test: `... -m pytest tests/render/test_codex.py::<name>`.
 - Lint and format: `.venv/Scripts/ruff check .` and `.venv/Scripts/ruff format --check .`.
-- Quality gate scan: `python ~/.claude/hooks/quality_gate.py scan <files>`.
+- Quality gate scan: `python -m agents_flow.hooks.quality.cli scan <files>`.
 - Render the kit: `python scripts/render.py --kit kit --target <dir> [--tools claude,codex,opencode]`.
   Render only into a scratch folder; generated files never go into this repo.
 - Dev install (agents, permission rules, hook configs, vendored hooks) into a scratch folder:

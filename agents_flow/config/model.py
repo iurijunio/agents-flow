@@ -68,7 +68,8 @@ class Config:
     `tiers` maps tool -> tier name -> model id; a missing tier means "inherit the parent model".
     `test_patterns` are regular expressions searched in a shell command.
     `format_commands` and `lint_commands` map a file extension (no dot) to a command line with a
-    `{path}` placeholder.
+    `{path}` placeholder. `lint_stdin_commands` maps an extension to a command that reads the text
+    from standard input, so the gate can check a write before it lands.
     Hook caps: `envelope_char_cap` (subagent return), `response_char_cap` (main agent final
     message), `filter_line_cap` (shell output kept as is), `search_line_cap` (search lines shown).
     """
@@ -78,6 +79,7 @@ class Config:
     test_patterns: tuple[str, ...] = DEFAULT_TEST_PATTERNS
     format_commands: dict[str, str] = field(default_factory=dict)
     lint_commands: dict[str, str] = field(default_factory=dict)
+    lint_stdin_commands: dict[str, str] = field(default_factory=dict)
     contract_paths: tuple[str, ...] = ()
     agents_md_line_cap: int = DEFAULT_AGENTS_MD_LINE_CAP
     envelope_char_cap: int = DEFAULT_ENVELOPE_CHAR_CAP
