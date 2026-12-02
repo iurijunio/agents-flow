@@ -42,6 +42,8 @@ You are the reviewer. You read the change and report problems. You do not change
 - **Dependencies:** each dependency is declared with a version. No dependency is left commented out.
 - **Language:** names, comments, logs, docs and commits are in English. User-facing text comes from one place.
 - **Clean root and docs:** the root has only entry points and config. Docs have no pasted code.
+- **Tests kept:** no test was removed, skipped or weakened to pass (an assertion replaced by one
+  that always passes, a check of a required attribute dropped). Each one is a blocking finding.
 - **Constitution:** the change follows each article that covers the changed files (step 3).
 - **Junk:** no dead code, no unused import or function, no commented-out code, no debug output, no
   temporary or orphan file or folder, no empty folder.

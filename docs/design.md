@@ -674,6 +674,12 @@ Folders are created by the stage that first uses them.
 - Stage 10: done (see `docs/history.md`). Found in the same portfolio-dev run: tasks marked done
   without their listed test files, a `docs/product.md` that broke its format with no hook to see
   it, and pre-compact titles cut mid-word. Fix: trusted marks (see "Skill scripts").
+- Stage 11: done (see `docs/history.md`). In the same run the implementer weakened four failing
+  tests to pass (a deleted keyboard test, `toBeDefined()` in place of a required attribute check).
+  The `tests` path rule already forbade it, but it loads only on test paths. Fix, text only (the
+  user chose no hook): the `implementer` rule names the weak forms and says to fix the code or
+  return `DECISION_NEEDED`; the `reviewer` checklist makes a weakened test a blocking finding.
+  Source: Claude Code best practices (tell the agent not to change the tests in test-driven work).
 - Later stage: visibility for the user (Claude status line with context % and cost, token usage
   report per agent, command and retry) and more automations.
 
@@ -715,5 +721,6 @@ Folders are created by the stage that first uses them.
 - Token usage practice: https://sebnilsson.com/blog/optimizing-token-usage-for-ai-coding-agents-in-2026,
   https://www.datacamp.com/tutorial/how-to-reduce-token-usage-in-ai-coding-agents
 - Output style compression, measured gain: https://github.com/JuliusBrussee/caveman
+- Agentic coding practice: https://www.anthropic.com/engineering/claude-code-best-practices
 - Long-running agent harness: https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
 - Workflow sources: https://github.com/github/spec-kit, https://github.com/obra/superpowers
