@@ -16,9 +16,6 @@ def test_render_writes_subagent_frontmatter(make_definition):
         '  - action: "edit"\n'
         '    resource: "*"\n'
         '    effect: "deny"\n'
-        '  - action: "shell"\n'
-        '    resource: "*"\n'
-        '    effect: "allow"\n'
         "---\n"
         "\n"
         "Do the task.\n"
@@ -26,16 +23,21 @@ def test_render_writes_subagent_frontmatter(make_definition):
 
 
 @pytest.mark.parametrize(
-    ("access", "edit", "shell"),
+    ("access", "denied"),
     [
-        (Access.READ_ONLY, "deny", "deny"),
-        (Access.SHELL, "deny", "allow"),
-        (Access.EDIT, "allow", "allow"),
+        (Access.READ_ONLY, {"edit", "shell"}),
+        (Access.SHELL, {"edit"}),
+        (Access.EDIT, set()),
     ],
 )
-def test_access_maps_to_permissions(access: Access, edit: str, shell: str):
-    effects = {rule["action"]: rule["effect"] for rule in permissions(access)}
-    assert effects == {"edit": edit, "shell": shell}
+def test_access_maps_to_deny_rules_only(access: Access, denied: set[str]):
+    rules = permissions(access)
+    assert {rule["action"] for rule in rules} == denied
+    assert all(rule["effect"] == "deny" for rule in rules)
+
+
+def test_edit_access_writes_no_permissions(make_definition):
+    assert "permissions:" not in render(make_definition(access=Access.EDIT), {}).content
 
 
 def test_no_name_or_model_is_written(make_definition):
@@ -46,4 +48,4 @@ def test_no_name_or_model_is_written(make_definition):
 
 def test_config_model_is_written(make_definition):
     content = render(make_definition(tier=Tier.DEFAULT), {"default": "p/m#high"}).content
-    assert 'mode: "subagent"\nmodel: "p/m#high"\npermissions:\n' in content
+    assert 'mode: "subagent"\nmodel: "p/m#high"\n---\n' in content
