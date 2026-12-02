@@ -1,4 +1,8 @@
-"""OpenCode: permission rules in `opencode.json` `permissions`, and the V2 plugin shim.
+"""OpenCode: permission rules in `opencode.json` `permissions`, the main agent, and the V2 plugin shim.
+
+The kit's main agent is the default (`default_agent`) and the built-in agents are off
+(`agents.<id>.disabled`), so a session starts on the kit flow. A different project value is a
+conflict; the default keeps it.
 
 OpenCode applies the last matching rule, so the list is: the project's own rules, the kit rules,
 then the project's `deny` rules again; a project `deny` never drops to a kit `ask`. Kit rules
@@ -16,9 +20,11 @@ from functools import partial
 from importlib.resources import files as package_files
 from pathlib import Path, PurePosixPath
 
+from agents_flow.definitions.model import MAIN_AGENT_NAME
 from agents_flow.install.merge.json_merge import JsonMerge, merge_json
+from agents_flow.install.merge.pointer import remove
 from agents_flow.install.merge.result import MergeError, MergeResult, OwnedEntry
-from agents_flow.install.tool_config.json_files import list_entries
+from agents_flow.install.tool_config.json_files import key_entries, list_entries
 from agents_flow.install.tool_config.request import ConfigRequest, ToolOutput, rendered
 from agents_flow.install.vendor import ENTRY_SCRIPT
 from agents_flow.install.writer import read_project_text, resolve_inside
@@ -32,6 +38,7 @@ CONFIG_JSONC = PurePosixPath("opencode.jsonc")
 PLUGIN = PurePosixPath(".opencode/plugins/agents-flow/index.ts")
 TEMPLATE = "opencode_plugin.ts"
 PLACEHOLDERS = ("{{python}}", "{{entry_script}}")
+BUILT_IN_AGENTS = ("build", "plan", "general", "explore")
 
 
 def permission_entry(action: str, resource: str, effect: str) -> dict[str, str]:
@@ -101,9 +108,13 @@ def config_path(target: Path) -> PurePosixPath:
     return CONFIG_JSONC if resolve_inside(target, CONFIG_JSONC).is_file() else CONFIG
 
 
-def arrange(permissions: PermissionSet, document: dict) -> tuple[OwnedEntry, ...]:
-    """Project rules, kit rules, project denies again; return the kit rules and the copies as
-    owned items."""
+def arrange(
+    permissions: PermissionSet, document: dict, removed: tuple[str, ...] = ()
+) -> tuple[OwnedEntry, ...]:
+    """Delete the `removed` settings, then put project rules, kit rules, project denies again;
+    return the kit rules and the copies as owned items."""
+    for pointer in removed:
+        remove(document, pointer)
     existing = document.get("permissions", [])
     if not isinstance(existing, list):
         raise MergeError("'/permissions' must be a list")
@@ -114,6 +125,14 @@ def arrange(permissions: PermissionSet, document: dict) -> tuple[OwnedEntry, ...
     return list_entries(["permissions"], [*kit, *copies])
 
 
+def agent_entries() -> tuple[OwnedEntry, ...]:
+    """The kit main agent as the default agent, and each built-in agent turned off."""
+    disabled = tuple(
+        entry for name in BUILT_IN_AGENTS for entry in key_entries(["agents", name], {"disabled": True})
+    )
+    return key_entries([], {"default_agent": MAIN_AGENT_NAME}) + disabled
+
+
 def config_merge(request: ConfigRequest) -> MergeResult:
     """The config file merge. Raise MergeError on a file that cannot be merged."""
     path = config_path(request.target)
@@ -121,9 +140,11 @@ def config_merge(request: ConfigRequest) -> MergeResult:
         JsonMerge(
             path=str(path),
             before=read_project_text(request.target, path),
-            entries=request.kit(list_entries(["permissions"], kit_entries(request.permissions))),
+            entries=request.kit(
+                list_entries(["permissions"], kit_entries(request.permissions)) + agent_entries()
+            ),
             prior=request.prior(path),
-            arrange=partial(arrange, request.permissions),
+            arrange=partial(arrange, request.permissions, removed=request.remove),
         )
     )
 

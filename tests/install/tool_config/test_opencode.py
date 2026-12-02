@@ -23,6 +23,10 @@ PROJECT_DENY = {"action": "shell", "resource": "git push *", "effect": "deny"}
 PROJECT_ALLOW = {"action": "read", "resource": "*", "effect": "allow"}
 OUTSIDE = {"action": "external_directory", "resource": "*", "effect": "ask"}
 PUSH_ONLY = PermissionSet((ASK_PUSH,), SANDBOX)
+AGENT_KEYS = {
+    "default_agent": "orchestrator",
+    "agents": {name: {"disabled": True} for name in ("build", "plan", "general", "explore")},
+}
 
 
 def merged_permissions(existing: list, permissions: PermissionSet) -> list:
@@ -81,7 +85,7 @@ def test_jsonc_config_is_left_alone_with_a_snippet(tmp_path):
     assert result.path == str(CONFIG_JSONC)
     assert result.kind == "manual"
     assert result.after == before
-    assert json.loads(result.snippet) == {"permissions": [OUTSIDE, KIT_ASK]}
+    assert json.loads(result.snippet) == {"permissions": [OUTSIDE, KIT_ASK], **AGENT_KEYS}
     assert manual_missing(before, result.entries) == result.entries
 
 
@@ -89,10 +93,31 @@ def test_update_and_uninstall_keep_the_project_rules(tmp_path):
     project = {"permissions": [PROJECT_ALLOW, PROJECT_DENY]}
     (tmp_path / CONFIG).write_text(json.dumps(project, indent=2) + "\n", encoding="utf-8", newline="")
     first = config_merge(ConfigRequest(tmp_path, PUSH_ONLY, "python"))
-    assert first.entries[-1] == OwnedEntry("/permissions", PROJECT_DENY, in_array=True)
+    assert OwnedEntry("/permissions", PROJECT_DENY, in_array=True) in first.entries
     (tmp_path / CONFIG).write_text(first.after, encoding="utf-8", newline="")
     priors = {str(CONFIG): PriorState(first.entries)}
     again = config_merge(ConfigRequest(tmp_path, PUSH_ONLY, "python", priors))
     assert again.after == first.after
     removed = config_merge(ConfigRequest(tmp_path, PUSH_ONLY, "python", priors, uninstall=True))
     assert json.loads(removed.after) == project
+
+
+def test_main_agent_is_default_and_built_ins_are_off(tmp_path):
+    data = json.loads(files(tmp_path, PUSH_ONLY, "python")[0].content)
+    assert {key: data[key] for key in AGENT_KEYS} == AGENT_KEYS
+
+
+def test_a_project_default_agent_is_a_conflict_kept_by_default(tmp_path):
+    (tmp_path / CONFIG).write_text(json.dumps({"default_agent": "mine"}), encoding="utf-8", newline="")
+    result = config_merge(ConfigRequest(tmp_path, PUSH_ONLY, "python"))
+    assert [(c.pointer, c.user_value) for c in result.conflicts] == [("/default_agent", "mine")]
+    assert json.loads(result.after)["default_agent"] == "mine"
+
+
+def test_removed_settings_go_before_the_kit_entries(tmp_path):
+    project = {"model": "a/b", "provider": {"x": {}}, "theme": "dark"}
+    (tmp_path / CONFIG).write_text(json.dumps(project), encoding="utf-8", newline="")
+    request = ConfigRequest(tmp_path, PUSH_ONLY, "python", remove=("/provider/x", "/model"))
+    data = json.loads(config_merge(request).after)
+    assert "provider" not in data and "model" not in data
+    assert data["theme"] == "dark"

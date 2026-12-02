@@ -22,6 +22,8 @@ ASK_APPLY = "Apply this plan?"
 ASK_REMOVE_EDITED = "{path} was edited. Remove it?"
 ASK_PRE_COMMIT = "Add a git pre-commit hook that runs the quality gate on the staged code?"
 ASK_ENGLISH = "Check that names, comments and docstrings are in English?"
+ASK_OPENCODE_CLEANUP = "Remove from {path} what repeats your global OpenCode config ({items})?"
+INLINE_KEY = "{path}: provider '{name}' has an API key written in the file; use \"{{env:NAME}}\" instead"
 
 # Plan
 ACTION_LINE = "{kind:<8} {path}{key} [{tool}]{note}"

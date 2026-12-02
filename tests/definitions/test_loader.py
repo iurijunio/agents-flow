@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from agents_flow.definitions.loader import compose_body, load_definition, load_kit
-from agents_flow.definitions.model import Access, Tier
+from agents_flow.definitions.model import Access, Role, Tier
 from agents_flow.formats.definition_error import DefinitionError
 from tests.conftest import frontmatter_text
 
@@ -74,3 +74,16 @@ def test_load_kit_requires_agents_folder(tmp_path: Path):
 def test_load_kit_requires_at_least_one_definition(temp_kit, tmp_path: Path):
     with pytest.raises(DefinitionError, match="no agent definitions"):
         load_kit(tmp_path)
+
+
+def test_main_agent_fields_are_loaded(temp_kit):
+    fields = VALID | {"name": '"orchestrator"', "role": '"main"', "ask_before": '["implementer"]'}
+    path = temp_kit("orchestrator", frontmatter_text(**fields))
+    definition = load_definition(path, path.parent.parent / "partials")
+    assert (definition.role, definition.ask_before) == (Role.MAIN, ("implementer",))
+
+
+def test_subagent_is_the_default_role(temp_kit):
+    path = temp_kit("probe", frontmatter_text(**VALID))
+    definition = load_definition(path, path.parent.parent / "partials")
+    assert (definition.role, definition.ask_before) == (Role.SUBAGENT, ())

@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import PurePosixPath
 
 from agents_flow.config.model import default_tiers
-from agents_flow.definitions.model import AgentDefinition, SkillDefinition
+from agents_flow.definitions.model import AgentDefinition, Role, SkillDefinition
 from agents_flow.formats.path_rule import PathRule
 from agents_flow.render import claude_code, codex, opencode, path_rules, skills
 from agents_flow.render.rendered import RenderedFile
@@ -32,6 +32,8 @@ AGENT_FOLDERS: dict[str, PurePosixPath] = {
     "codex": codex.OUTPUT_FOLDER,
     "opencode": opencode.OUTPUT_FOLDER,
 }
+MAIN_AGENT_TOOLS = frozenset({"opencode"})
+"""Tools with a main agent file. In the others the session is the main agent, guided by AGENTS.md."""
 RULE_RENDERERS: dict[str, RuleRenderer] = {
     "claude": path_rules.claude_rule,
     "codex": path_rules.hook_rule,
@@ -63,11 +65,18 @@ def render_all(
 ) -> list[RenderedFile]:
     """Render every definition for every tool with that tool's tier table (tool -> tier -> model).
 
+    A main agent is rendered only for the tools in MAIN_AGENT_TOOLS.
+
     Raise KeyError for an unknown tool. No `tiers` means the default tables.
     """
     tables = default_tiers() if tiers is None else tiers
-    pairs = [(RENDERERS[tool], tables.get(tool, {})) for tool in tools]
-    return [render(definition, models) for definition in definitions for render, models in pairs]
+    picked = [(tool, RENDERERS[tool], tables.get(tool, {})) for tool in tools]
+    return [
+        render(definition, models)
+        for definition in definitions
+        for tool, render, models in picked
+        if definition.role is Role.SUBAGENT or tool in MAIN_AGENT_TOOLS
+    ]
 
 
 def render_skills(definitions: Iterable[SkillDefinition], tools: Iterable[str]) -> list[RenderedFile]:

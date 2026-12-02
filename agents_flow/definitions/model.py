@@ -21,9 +21,23 @@ class Access(StrEnum):
     EDIT = "edit"
 
 
+class Role(StrEnum):
+    """Where the agent runs: under the main agent, or as the main agent itself."""
+
+    SUBAGENT = "subagent"
+    MAIN = "main"
+
+
+MAIN_AGENT_NAME = "orchestrator"
+"""The one name a main agent may have; tool configs point at it."""
+
+
 @dataclass(frozen=True)
 class AgentDefinition:
-    """One agent, with partials already appended to the body."""
+    """One agent, with partials already appended to the body.
+
+    `ask_before` names the subagents whose calls the user approves each time (main agent only).
+    """
 
     name: str
     description: str
@@ -32,6 +46,8 @@ class AgentDefinition:
     partials: tuple[str, ...]
     body: str
     source: Path
+    role: Role = Role.SUBAGENT
+    ask_before: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -48,3 +48,24 @@ def test_validate_collects_every_issue(tmp_path: Path):
     issues = validate_fields(fields, "bad", tmp_path)
     keys = [issue.split(":")[0] for issue in issues]
     assert keys == ["extra", "name", "description", "tier", "access", "partials"]
+
+
+def main_fields(**extra: object) -> dict[str, object]:
+    return valid_fields() | {"name": "orchestrator", "role": "main"} | extra
+
+
+def test_main_agent_with_ask_before_is_valid(tmp_path: Path):
+    assert validate_fields(main_fields(ask_before=["implementer"]), "orchestrator", tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("fields", "issue"),
+    [
+        (valid_fields() | {"role": "boss"}, "role: 'boss' is not one of subagent, main"),
+        (valid_fields() | {"role": "main"}, "role: a main agent must be named 'orchestrator'"),
+        (valid_fields() | {"ask_before": ["scout"]}, "ask_before: only a main agent has it"),
+        (main_fields(ask_before="implementer"), "ask_before: must be a list of agent names"),
+    ],
+)
+def test_role_rules(fields: dict[str, object], issue: str, tmp_path: Path):
+    assert issue in validate_fields(fields, str(fields["name"]), tmp_path)

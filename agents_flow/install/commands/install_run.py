@@ -40,7 +40,7 @@ def start(options: RunOptions, prompter: Prompter, which: Which) -> Session:
 
 def notes(options: RunOptions, plan: Plan, answers: Answers) -> list[str]:
     """Warnings and reports printed under the plan."""
-    warnings = []
+    warnings = list(answers.warnings)
     if answers.codex_hooks_tracked:
         warnings.append(texts.CODEX_HOOKS_TRACKED.format(path=CODEX_HOOKS))
     agents = next((a.after for a in plan.actions if a.path == str(AGENTS_FILE) and a.after), None)

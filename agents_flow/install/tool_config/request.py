@@ -17,6 +17,7 @@ class ConfigRequest:
     the prior state of each shared file (project-relative path -> PriorState, from the manifest).
 
     With `uninstall` every merge writes no kit entry, so it removes what the kit wrote before.
+    `remove` lists JSON pointers of project settings the user chose to delete from the OpenCode config.
     """
 
     target: Path
@@ -24,6 +25,7 @@ class ConfigRequest:
     python: str
     priors: Mapping[str, PriorState] = field(default_factory=lambda: MappingProxyType({}))
     uninstall: bool = False
+    remove: tuple[str, ...] = ()
 
     def prior(self, relative: PurePosixPath) -> PriorState:
         """The prior state of one shared file; a first install when the manifest has none."""

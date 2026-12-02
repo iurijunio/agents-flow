@@ -38,6 +38,7 @@ class KitRequest:
     """One run's inputs. `permissions`: the set to render, made from `config`.
 
     `codex_hooks_ignored`: git-ignore `.codex/hooks.json` (kit-made, untracked).
+    `opencode_remove`: pointers of OpenCode project settings the user chose to delete.
     """
 
     kit: Path
@@ -48,6 +49,7 @@ class KitRequest:
     permissions: PermissionSet
     move_claude: bool = False
     codex_hooks_ignored: bool = False
+    opencode_remove: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -67,7 +69,7 @@ def priors(previous: Previous, choices: Choices, paths: set[str]) -> dict[str, P
 def tool_outputs(request: KitRequest, states: dict[str, PriorState], dropped: tuple[str, ...]) -> Gathered:
     """Tool configs: installed tools merge their entries, dropped tools remove theirs."""
     permissions = request.permissions
-    keep = ConfigRequest(request.target, permissions, request.python, states)
+    keep = ConfigRequest(request.target, permissions, request.python, states, remove=request.opencode_remove)
     remove = ConfigRequest(request.target, permissions, request.python, states, uninstall=True)
     outputs: list[ToolOutput] = [TOOL_MERGES[tool](keep) for tool in request.tools]
     files = {str(file.path): file.content for output in outputs for file in output.files}

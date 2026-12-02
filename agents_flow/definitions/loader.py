@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from agents_flow.definitions.model import Access, AgentDefinition, Tier
+from agents_flow.definitions.model import Access, AgentDefinition, Role, Tier
 from agents_flow.definitions.rules import partial_path, validate_fields
 from agents_flow.formats.definition_error import DefinitionError
 from agents_flow.formats.frontmatter import RawDefinition, parse_document
@@ -53,6 +53,8 @@ def build_definition(path: Path, raw: RawDefinition, partials_dir: Path) -> Agen
         partials=partials,
         body=compose_body(raw.body, texts),
         source=path,
+        role=Role(raw.fields.get("role", Role.SUBAGENT.value)),
+        ask_before=tuple(raw.fields.get("ask_before", ())),
     )
 
 

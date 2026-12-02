@@ -130,3 +130,38 @@ def test_bad_off_id_stops_with_its_line(runner: Runner, project: Path) -> None:
     (project / ".agents-flow" / "config.toml").write_text('[permissions]\noff = ["nope"]\n', encoding="utf-8")
     with pytest.raises(ConfigError, match="line 2"):
         runner.install("--yes")
+
+
+def opencode_project(project: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """A project config that repeats a global provider and holds an inline key."""
+    folder = tmp_path / "xdg" / "opencode"
+    folder.mkdir(parents=True)
+    (folder / "opencode.json").write_text(json.dumps({"provider": {"router": {}}}), encoding="utf-8")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    config = project / "opencode.json"
+    config.write_text(json.dumps({"provider": {"router": {"options": {"apiKey": "sk-9"}}}}), encoding="utf-8")
+    commit_all(project)
+    return config
+
+
+def test_opencode_cleanup_removes_on_yes_and_warns(
+    runner: Runner, project: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    config = opencode_project(project, monkeypatch, tmp_path)
+    prompter = ScriptedPrompter({"repeats your global OpenCode": True})
+    assert runner.install("--yes", prompter=prompter, tools=("opencode",)) == 0
+    data = json.loads(config.read_text(encoding="utf-8"))
+    assert "provider" not in data
+    assert data["default_agent"] == "orchestrator"
+    assert any("provider 'router' has an API key" in line for line in runner.lines)
+
+
+def test_opencode_cleanup_declined_is_kept_and_recorded(
+    runner: Runner, project: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    config = opencode_project(project, monkeypatch, tmp_path)
+    assert runner.install("--yes", tools=("opencode",)) == 0
+    assert "router" in json.loads(config.read_text(encoding="utf-8"))["provider"]
+    manifest = read_manifest(project)
+    assert manifest is not None
+    assert "opencode:cleanup" in manifest.install.declined

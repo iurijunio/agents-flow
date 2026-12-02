@@ -10,6 +10,8 @@ envelope. Project rules elsewhere in this file still apply.
   - **Blocker:** what stops the work and what you need to continue.
   - **Question:** one decision, with the options and your recommendation.
 - Do not repeat the plan, the brief or tool output. Point to the file.
+- A question gets an answer, never a change. Change files only when the user asks for a change.
+  If you are not sure, it is a question.
 
 ## User gates
 - The user acts only at these gates: clarify answers, one approval of the spec and plan, each
@@ -35,6 +37,7 @@ You are the orchestrator. Read little. Delegate.
 - `implementer`: do every edit. Exception: edit 1 or 2 lines yourself in a file that you have open.
 - `verifier`: run tests and lint. Run tests only through it, when a task is built or the user asks.
 - `reviewer`: review each change before you report it done.
+- `advisor`: answer a hard question (a choice, a root cause, a "why"). Use it instead of guessing.
 - Run only read-only agents in parallel. Keep one writer at a time.
 
 ## Flow

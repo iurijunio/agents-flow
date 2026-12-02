@@ -1,6 +1,6 @@
 import pytest
 
-from agents_flow.definitions.model import Access, Tier
+from agents_flow.definitions.model import Access, Role, Tier
 from agents_flow.render.opencode import permissions, render
 
 
@@ -49,3 +49,13 @@ def test_no_name_or_model_is_written(make_definition):
 def test_config_model_is_written(make_definition):
     content = render(make_definition(tier=Tier.DEFAULT), {"default": "p/m#high"}).content
     assert 'mode: "subagent"\nmodel: "p/m#high"\n---\n' in content
+
+
+def test_main_agent_is_primary_without_model_with_approval_rules(make_definition):
+    definition = make_definition(
+        name="orchestrator", access=Access.SHELL, role=Role.MAIN, ask_before=("implementer",)
+    )
+    content = render(definition, {"default": "p/m"}).content
+    assert 'mode: "primary"\npermissions:\n' in content
+    assert "model:" not in content
+    assert '  - action: "subagent"\n    resource: "implementer"\n    effect: "ask"\n' in content

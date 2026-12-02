@@ -4,7 +4,7 @@ import pytest
 
 from agents_flow.config.paths import config_path
 from agents_flow.config.store import read_config
-from agents_flow.definitions.model import SkillDefinition, Tier
+from agents_flow.definitions.model import Role, SkillDefinition, Tier
 from agents_flow.formats.path_rule import PathRule
 from agents_flow.render.targets import RENDERERS, parse_tools, render_all, render_rules, render_skills
 
@@ -22,6 +22,12 @@ def test_render_all_renders_each_definition_for_each_tool(make_definition):
         ".claude/agents/two.md",
         ".codex/agents/two.toml",
     ]
+
+
+def test_main_agent_is_rendered_only_for_opencode(make_definition):
+    main = make_definition(name="orchestrator", role=Role.MAIN)
+    paths = [str(file.path) for file in render_all([main], ["claude", "codex", "opencode"])]
+    assert paths == [".opencode/agents/orchestrator.md"]
 
 
 def test_render_all_rejects_unknown_tool(make_definition):

@@ -51,6 +51,12 @@ heavy search goes to `scout`, logs stay with `verifier`.
 | `implementer` | Execute one task brief; never spawn agents or decide outside the brief | default | edit |
 | `verifier` | Run tests/lint only when work is built or the user asks; filtered output; stop after 2 failures with evidence | fast | shell |
 | `reviewer` | Spec compliance, code quality, dead code, junk files; never writes | strong | shell (needs `git diff` and the quality check) |
+| `advisor` | Answer one hard question (a choice, a root cause, a "why") with evidence, options and a recommendation; the main agent asks it instead of guessing | strong | read-only |
+
+In Claude Code and Codex the session is the main agent, guided by `kit/AGENTS.md`. OpenCode needs a
+primary agent, so the kit ships `orchestrator` (`role = "main"`): the project's default agent, the
+built-in `build`, `plan`, `general` and `explore` off, edits denied (every edit goes to
+`implementer`), and an approval box on each `implementer` call.
 
 Design basis: multi-agent runs cost about 15x chat tokens and lose on sequential work. Keep the
 team small, run only read-only agents in parallel, keep one writer at a time.
@@ -70,7 +76,7 @@ carry it into target projects.
 ## Neutral definition format (contract between `kit/` and `agents_flow/`)
 - One file per agent: `kit/agents/<name>.md`. TOML frontmatter between `+++` lines, then the
   Markdown body (the agent's system prompt). Parsed with `tomllib`.
-- Frontmatter keys, all required:
+- Frontmatter keys, required unless marked optional:
   - `name`: `[a-z0-9-]`, 1–64 chars, equal to the file stem.
   - `description`: 1–1024 chars. Says what the agent does and when to delegate to it.
   - `tier`: `fast` | `default` | `strong`.
@@ -78,6 +84,11 @@ carry it into target projects.
     `edit` (read, search, run commands, edit files).
   - `partials`: list of names. Each name is a file `kit/partials/<name>.md`, appended to the body
     in list order, separated by one blank line.
+  - `role` (optional): `subagent` (default) | `main`. A main agent must be named `orchestrator`
+    (so a kit has at most one) and is rendered only for OpenCode, as `mode: "primary"` with no
+    model (it uses the session model).
+  - `ask_before` (optional, main agent only): agent names; OpenCode gets a `subagent` `ask` rule
+    for each, so the user approves every call.
 - Unknown keys are an error.
 - Tier mapping (default; `[tiers.<tool>]` in the project config overrides it, see "Project
   config"): Claude Code `fast=haiku`, `default=sonnet`, `strong=opus`. Codex and OpenCode inherit
@@ -394,6 +405,14 @@ Project choices at install:
   report. `update` offers only new ones.
 - One model offer: keep the default tiers, or set `[tiers.<tool>]`. `--yes` keeps the defaults.
 - Pre-commit offer (see "Quality gate"); declined id `quality:pre-commit:hook`.
+- OpenCode config: the kit owns `default_agent = "orchestrator"` and
+  `agents.<build|plan|general|explore>.disabled = true` in the project `opencode.json`; a different
+  project value is a conflict (default: keep it). One cleanup offer removes what the project
+  repeats from the global config (`$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`): a
+  `provider.<id>` the global also defines, and a `model` equal to the global one. A provider only
+  the project defines is never offered. Declined id `opencode:cleanup`; removed keys are not
+  owned, so `uninstall` does not restore them. A project provider with an inline `apiKey` (not
+  `{env:...}`) gets a warning under the plan. A JSONC file gets only the warning.
 - English question, asked once: check that names, comments and docstrings are English. Yes writes
   `[quality] english = true`; no is declined id `quality:english:true`. `--yes` keeps it off and
   lists it in the report.

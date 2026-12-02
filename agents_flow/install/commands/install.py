@@ -14,7 +14,7 @@ from agents_flow.config.model import Config, ConfigError
 from agents_flow.config.paths import CONFIG_FILE, DATA_FOLDER
 from agents_flow.config.store import parse_config_text, read_config_text
 from agents_flow.formats.basic_strings import BOM
-from agents_flow.install.commands import dialogs
+from agents_flow.install.commands import dialogs, texts
 from agents_flow.install.commands.gather import CODEX_HOOKS, KitRequest, gather
 from agents_flow.install.commands.offers import Offer, accepted_additions, found_offers
 from agents_flow.install.commands.options import Prompter, RunOptions
@@ -23,10 +23,13 @@ from agents_flow.install.git_state import head_commit, is_tracked
 from agents_flow.install.instructions import claude_move_offer
 from agents_flow.install.kit_permissions import KitPermissions, kit_permissions
 from agents_flow.install.manifest import Install, current_machine
+from agents_flow.install.opencode_cleanup import CLEANUP_ID, CleanupOffer, project_cleanup
 from agents_flow.install.plan.actions import Action, Plan, file_action
 from agents_flow.install.plan.build import PlanInput, build_plan
 from agents_flow.install.plan.choices import Choices, Previous, read_previous
 from agents_flow.install.pre_commit import install_actions
+from agents_flow.install.tool_config import opencode
+from agents_flow.install.writer import read_project_text
 from agents_flow.permissions.rules import PermissionSet
 
 CONFIG = PurePosixPath(DATA_FOLDER, CONFIG_FILE).as_posix()
@@ -49,10 +52,21 @@ class Answers:
     config_text: str | None
     config: Config
     permissions: PermissionSet
-    declined: tuple[Offer | QualityOffer, ...] = ()
+    declined: tuple[Offer | QualityOffer | CleanupOffer, ...] = ()
     move_claude: bool = False
     codex_hooks_tracked: bool = False
     hook: HookSetup | None = None
+    opencode_remove: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class CleanupAnswer:
+    """The OpenCode settings to delete, the offer if declined now, and the inline key warnings."""
+
+    remove: tuple[str, ...] = ()
+    declined: tuple[CleanupOffer, ...] = ()
+    warnings: tuple[str, ...] = ()
 
 
 def permissions_for(session: Session, config: Config, text: str | None) -> PermissionSet:
@@ -84,6 +98,24 @@ def previous_install(previous: Previous) -> Install | None:
     return previous.manifest.install if previous.manifest else None
 
 
+def ask_cleanup(session: Session, previous: Previous) -> CleanupAnswer:
+    """Offer to delete what the OpenCode project config repeats from the global one; warn about
+    inline API keys. A JSONC file is never rewritten, so it only gets the warnings."""
+    target = session.options.target
+    if "opencode" not in session.install.tools:
+        return CleanupAnswer()
+    path = opencode.config_path(target)
+    found = project_cleanup(read_project_text(target, path))
+    warnings = tuple(texts.INLINE_KEY.format(path=path, name=name) for name in found.inline_keys)
+    earlier = previous_install(previous)
+    if not found.pointers or path != opencode.CONFIG or (earlier and CLEANUP_ID in earlier.declined):
+        return CleanupAnswer(warnings=warnings)
+    question = texts.ASK_OPENCODE_CLEANUP.format(path=path, items=", ".join(found.pointers))
+    if session.prompter.confirm(question, False):
+        return CleanupAnswer(found.pointers, warnings=warnings)
+    return CleanupAnswer(declined=(CleanupOffer(CLEANUP_ID, found.pointers),), warnings=warnings)
+
+
 def project_answers(session: Session, previous: Previous) -> Answers:
     """Run the offers and the move question; return the edited config and the answers."""
     target = session.options.target
@@ -98,8 +130,20 @@ def project_answers(session: Session, previous: Previous) -> Answers:
         permissions = permissions_for(session, config, new_text)
     move = dialogs.ask_move(session.prompter, claude_move_offer(target))
     tracked = "codex" in session.install.tools and is_tracked(target, CODEX_HOOKS)
-    offers = (*declined, *quality.declined)
-    return Answers(text, new_text, config, permissions, offers, move, tracked, quality.hook)
+    cleanup = ask_cleanup(session, previous)
+    offers = (*declined, *quality.declined, *cleanup.declined)
+    return Answers(
+        text,
+        new_text,
+        config,
+        permissions,
+        offers,
+        move,
+        tracked,
+        quality.hook,
+        cleanup.remove,
+        cleanup.warnings,
+    )
 
 
 def recorded_install(session: Session, answers: Answers, previous: Previous) -> Install:
@@ -131,6 +175,7 @@ def kit_request(session: Session, answers: Answers) -> KitRequest:
         answers.permissions,
         answers.move_claude,
         ignored,
+        answers.opencode_remove,
     )
 
 

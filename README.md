@@ -3,8 +3,9 @@
 An agent kit for Claude Code, OpenAI Codex CLI and OpenCode. One command installs it into a
 software project. It makes AI coding work cheaper in tokens, quieter and safer:
 
-- Five subagents (`scout`, `planner`, `implementer`, `verifier`, `reviewer`) and six workflow
-  skills (`brainstorm`, `discovery`, `clarify`, `prd`, `constitution`, `autonomous`).
+- Six subagents (`scout`, `planner`, `implementer`, `verifier`, `reviewer`, `advisor`), an
+  OpenCode main agent (`orchestrator`) and six workflow skills (`brainstorm`, `discovery`,
+  `clarify`, `prd`, `constitution`, `autonomous`).
 - Native permission rules plus hooks: push, branch changes, new dependencies, deletes,
   migrations and `git commit --no-verify` wait for your approval; force push and secret reads
   are blocked.
@@ -94,6 +95,11 @@ agent for it by name.
 - **Codex CLI:** trust the project, then open `/hooks` and approve each kit hook. Codex asks
   again after any hook change. `.codex/hooks.json` holds machine paths, so it is git-ignored.
 - **OpenCode:** no extra step. The kit plugin in `.opencode/plugins/agents-flow/` runs the hooks.
+  The kit `orchestrator` is the default agent and the built-in `build`, `plan`, `general` and
+  `explore` are off. It never edits: each `implementer` call shows an approval box (use "Allow
+  once"; "Allow always" turns the box off for the project). The installer also offers to remove
+  providers and a `model` that repeat your global OpenCode config, and warns about API keys
+  written in `opencode.json`.
   It keeps one Python hook worker up for the session; when the worker fails or times out, the
   hook runs in its own Python process as before.
   A write or edit is checked before it lands, in all three tools: the gate blocks the call, so a
@@ -160,6 +166,8 @@ Permission rule ids: `push`, `branch`, `dependency`, `delete`,
   repository (monorepo) is not supported.
 - A Codex agent cannot commit: the Codex sandbox keeps `.git` read-only.
 - Install only from a clone for now; there is no package on PyPI.
+- OpenCode merges agents of the same name: a global `orchestrator` agent adds its permission
+  rules to the kit one, and a global `shell` deny blocks the kit skill scripts.
 
 ## Development
 See `AGENTS.md` (commands, code map, rules) and `docs/design.md` (design and roadmap).
