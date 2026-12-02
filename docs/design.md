@@ -146,6 +146,12 @@ carry it into target projects.
   `docs/history.md`. `work close` adds the history line and deletes the work file (the D2
   exception in D3).
 - `work check` and the work file hook share `agents_flow/formats/work_format.py`.
+- Feature slices (stage 9): a work file has at most 8 tasks (`work_format.TASK_CAP`); `product
+  check` reports a feature name over 160 characters as too big for one feature; `work mark T<n>
+  done` prints a note (exit 0) when an earlier task is still open. The planner orders tasks so the
+  first one gives a runnable result; at delivery the main agent closes the work file and asks
+  one Question to commit, never pushes. Source: Anthropic, effective harnesses for long-running
+  agents (one end-to-end feature at a time, a commit after each, verify as a user would).
 - `repo_map` replaces the four fact scouts of `discovery`: stack and versions from manifests;
   test, lint and build commands (manifests, Makefile, CI files); top folders; rule files;
   migration folders. Found commands become a `.agents-flow/config.toml` proposal for the user.
@@ -656,6 +662,10 @@ Folders are created by the stage that first uses them.
   the exit code is in `result.metadata.exit`, which the shim now sends as `exit`, so the retry
   limit blocks the third failed run. A real Claude `Skill` call has `tool_input.skill`, a real
   OpenCode call is tool `skill` with `input.id`: both match what the adapters read.
+- Stage 9: done (see `docs/history.md`). Found in a real OpenCode run (portfolio-dev): one
+  feature held the whole site, one work file had 18 tasks ordered by layer, nothing was visible
+  until task 16, and ten finished tasks stayed uncommitted. Fix: feature slices (see "Skill
+  scripts").
 - Later stage: visibility for the user (Claude status line with context % and cost, token usage
   report per agent, command and retry) and more automations.
 
@@ -697,4 +707,5 @@ Folders are created by the stage that first uses them.
 - Token usage practice: https://sebnilsson.com/blog/optimizing-token-usage-for-ai-coding-agents-in-2026,
   https://www.datacamp.com/tutorial/how-to-reduce-token-usage-in-ai-coding-agents
 - Output style compression, measured gain: https://github.com/JuliusBrussee/caveman
+- Long-running agent harness: https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
 - Workflow sources: https://github.com/github/spec-kit, https://github.com/obra/superpowers

@@ -48,6 +48,18 @@ def test_mark_twice_adds_one_ledger_line(tmp_path: Path, capsys: pytest.CaptureF
     assert capsys.readouterr().out.splitlines() == ["OK", "OK"]
 
 
+def test_mark_after_an_open_task_prints_a_note(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = write_work(tmp_path)
+    assert run(tmp_path, "mark", "T3", "done") == 0
+    assert "- [x] T3" in path.read_text(encoding="utf-8")
+    assert capsys.readouterr().out.splitlines() == [
+        "OK",
+        "Note: T2 still open before T3; build tasks in order.",
+    ]
+    assert run(tmp_path, "mark", "T2", "open") == 0
+    assert capsys.readouterr().out.splitlines() == ["OK"]
+
+
 def test_park_and_unpark(tmp_path: Path) -> None:
     path = write_work(tmp_path)
     assert run(tmp_path, "park", "T2", "needs", "a", "choice") == 0

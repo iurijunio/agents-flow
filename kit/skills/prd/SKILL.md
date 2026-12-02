@@ -25,7 +25,11 @@ You run in the main agent. `planner` writes `docs/product.md`. You brief it and 
 - F1 <feature> — status: todo | active | done — work: <work file name, or "none">
 ```
 - Keep the document about one page.
-- Each feature is small enough for one work file and one session.
+- Each feature gives one result that a person can see or use: a screen, a command, an API call.
+  Name it by that result, not by a layer ("UI components", "data model", "setup").
+- Each feature fits one work file of at most 8 tasks and one session. A big product is many
+  features. Put the feature that gives the first runnable result first.
+- Keep each feature name under 160 characters. `product.py check` reports a longer one.
 - Status `active` has the name of its work file in `docs/work/`. Status `done` has the work file
   name from its `docs/history.md` line.
 

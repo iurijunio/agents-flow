@@ -48,6 +48,8 @@ Say the size class in one line. The user may correct it. If two classes match, u
 - new project (no code, no `docs/product.md`): `brainstorm`, `prd`, `constitution`, then features.
 - Code exists but no `docs/product.md`: run `discovery` once, before the first request.
 - Build: one `implementer` brief per task, in task order. Check: `verifier`, then `reviewer`. Deliver.
+- Deliver: close the work file, then ask one Question: commit the work, with the message. Commit
+  only after a yes. Do not push.
 - `autonomous` (only when the user asks, after the approval): run all tasks, ask parked questions last.
 - Each skill holds its procedure. Load the skill when its step starts.
 - The active work file is `docs/work/<id>-<slug>.md`. The `work-file` rule loads when you touch

@@ -62,3 +62,14 @@ def test_mode_line_faults() -> None:
 
 def test_mode_text_inside_a_code_fence_is_not_a_mode_line() -> None:
     assert work_file_faults(replaced("Feature: Sample", "Feature: Sample\n  Mode: fast")) == []
+
+
+def test_more_tasks_than_the_cap() -> None:
+    def with_tasks(last: int) -> list[str]:
+        extra = "".join(f"- [ ] T{number} - More.\n" for number in range(4, last + 1))
+        return replaced("\n## Ledger", extra + "\n## Ledger")
+
+    assert work_file_faults(with_tasks(9)) == [
+        "9 tasks (cap 8): split the work into features that each give one result a person can see or use."
+    ]
+    assert work_file_faults(with_tasks(8)) == []

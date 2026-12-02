@@ -3,8 +3,9 @@
 Required sections: Goal, Decisions, Spec or Acceptance, Tasks, Ledger. The spec holds at least
 one Gherkin scenario, each with Given, When and Then steps. Each task starts with a task marker
 and an id `T<n>`; a parked task ends with the parked reason (an em dash or hyphens before
-`parked:`). A mode line is `Mode: autonomous` and stands under `## Goal`; lines inside code
-fences are not mode lines. The ledger has at least one entry.
+`parked:`). A work file has at most `TASK_CAP` tasks. A mode line is `Mode: autonomous` and
+stands under `## Goal`; lines inside code fences are not mode lines. The ledger has at least one
+entry.
 """
 
 import re
@@ -33,6 +34,7 @@ SCENARIO = re.compile(r"Scenario(?: Outline)?:\s*(.*)")
 STEP_WORDS = ("Given", "When", "Then")
 CODE_FENCE = "```"
 QUOTE_CAP = 60
+TASK_CAP = 8
 MARKER_HELP = ", ".join(f"`{marker}T<n>`" for marker in TASK_MARKERS)
 
 
@@ -77,6 +79,11 @@ def task_faults(lines: list[str]) -> list[str]:
     if not tasks:
         return [f"The {TASKS} section has no task."]
     faults = []
+    if len(tasks) > TASK_CAP:
+        faults.append(
+            f"{len(tasks)} tasks (cap {TASK_CAP}): split the work into features that each give one"
+            " result a person can see or use."
+        )
     for task in tasks:
         if not TASK_ITEM.match(task):
             faults.append(f"Bad task marker (use {MARKER_HELP}): {task[:QUOTE_CAP]}")

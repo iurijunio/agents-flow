@@ -19,6 +19,7 @@ FEATURE_ID = re.compile(r"F\d+")
 FEATURE = re.compile(r"- (F\d+) (.+?) — status: (\S+) — work: (\S+)")
 STATUS_HELP = "|".join(STATUSES)
 FORMAT_HELP = f"`- F<n> <feature> — status: {STATUS_HELP} — work: <file or none>`"
+FEATURE_NAME_CAP = 160
 
 
 @dataclass(frozen=True)
@@ -98,10 +99,23 @@ def work_faults(feature: Feature, work_names: set[str]) -> list[str]:
     return []
 
 
+def size_faults(feature: Feature) -> list[str]:
+    """A feature whose name is too long to be one result a person can see or use."""
+    if len(feature.name) <= FEATURE_NAME_CAP:
+        return []
+    return [
+        f"line {feature.line}: {feature.id} is too big for one feature ({len(feature.name)} characters,"
+        f" cap {FEATURE_NAME_CAP}); split it into features that each give one result a person can see"
+        " or use."
+    ]
+
+
 def product_faults(lines: list[str], work_names: set[str]) -> list[str]:
     """Every format fault of the product document."""
-    linked = [fault for feature in features(lines) for fault in work_faults(feature, work_names)]
-    return [*section_faults(lines), *item_faults(lines), *linked]
+    found = features(lines)
+    linked = [fault for feature in found for fault in work_faults(feature, work_names)]
+    sized = [fault for feature in found for fault in size_faults(feature)]
+    return [*section_faults(lines), *item_faults(lines), *sized, *linked]
 
 
 def with_feature(lines: list[str], feature_id: str, status: str, work: str | None) -> list[str]:

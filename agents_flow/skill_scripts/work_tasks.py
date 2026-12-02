@@ -90,6 +90,26 @@ def unparked(lines: list[str], task_id: str) -> list[str]:
     return marked(lines, task_id, "open")
 
 
+def open_before(lines: list[str], task_id: str) -> list[str]:
+    """Ids of the open (not parked) tasks listed before `task_id`."""
+    start, _ = task_span(lines, task_id)
+    begin = (section_bounds(lines, TASKS) or (0, 0))[0]
+    found = (
+        TASK_ID.match(line.removeprefix(OPEN_TASK))
+        for line in lines[begin:start]
+        if line.startswith(OPEN_TASK)
+    )
+    return [match.group() for match in found if match]
+
+
+def order_notes(lines: list[str], task_id: str, state: str) -> list[str]:
+    """A note when a task is marked done while an earlier task is still open."""
+    earlier = open_before(lines, task_id) if state == "done" else []
+    if not earlier:
+        return []
+    return [f"Note: {', '.join(earlier)} still open before {task_id}; build tasks in order."]
+
+
 def with_ledger_line(lines: list[str], entry: str) -> list[str]:
     """The lines with the ledger item `entry` added once; an identical item is not repeated."""
     line = ITEM + entry

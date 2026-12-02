@@ -38,3 +38,15 @@ def test_bad_line_and_repeated_id() -> None:
 def test_with_feature_keeps_work_when_not_given() -> None:
     lines = product_format.with_feature(LINES, "F1", "todo", None)
     assert "- F1 Login — status: todo — work: none" in lines
+
+
+def test_feature_name_over_the_cap_is_too_big() -> None:
+    name = "x" * (product_format.FEATURE_NAME_CAP + 1)
+    lines = [*LINES, f"- F3 {name} — status: todo — work: none"]
+    faults = product_format.product_faults(lines, set())
+    assert faults == [
+        f"line 15: F3 is too big for one feature ({len(name)} characters, cap 160); split it into"
+        " features that each give one result a person can see or use."
+    ]
+    fits = [*LINES, f"- F3 {name[1:]} — status: todo — work: none"]
+    assert product_format.product_faults(fits, set()) == []

@@ -85,8 +85,21 @@ def status(args: argparse.Namespace, root: Path) -> int:
     return EXIT_OK
 
 
-def edit(args: argparse.Namespace, root: Path, change: Callable[[list[str]], list[str]]) -> int:
-    """Apply `change` and the optional ledger line, write only when something changed."""
+Lines = list[str]
+
+
+def no_notes(lines: Lines) -> Lines:
+    return []
+
+
+def edit(
+    args: argparse.Namespace,
+    root: Path,
+    change: Callable[[Lines], Lines],
+    notes: Callable[[Lines], Lines] = no_notes,
+) -> int:
+    """Apply `change` and the optional ledger line, write only when something changed; print OK
+    and the `notes` of the lines before the change."""
     path = work_path(root, args.file)
     lines = doc_files.read_lines(path)
     new = change(lines)
@@ -94,12 +107,17 @@ def edit(args: argparse.Namespace, root: Path, change: Callable[[list[str]], lis
         new = work_tasks.with_ledger_line(new, f"{today()} {' '.join(args.ledger.split())}")
     if new != lines:
         doc_files.write_lines(root, path, new)
-    emit([OK])
+    emit([OK, *notes(lines)])
     return EXIT_OK
 
 
 def mark(args: argparse.Namespace, root: Path) -> int:
-    return edit(args, root, lambda lines: work_tasks.marked(lines, args.task, args.state))
+    return edit(
+        args,
+        root,
+        lambda lines: work_tasks.marked(lines, args.task, args.state),
+        lambda lines: work_tasks.order_notes(lines, args.task, args.state),
+    )
 
 
 def park(args: argparse.Namespace, root: Path) -> int:

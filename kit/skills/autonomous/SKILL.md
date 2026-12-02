@@ -38,6 +38,7 @@ For each open task `- [ ] T<n>` in task order:
 4. If the user asks to continue, start the loop again.
 5. When all tasks are `- [x]`, check the whole work with `verifier` and `reviewer`, then deliver.
    After the user accepts the delivery, run `python {skill_dir}/scripts/work.py close --summary "<result>"`.
+   Then propose the commit (`AGENTS.md`, Flow, Deliver).
 
 ## Rules
 - The decision gate hook denies D2 actions with "park this task: <decision>". Park the task with

@@ -18,5 +18,6 @@ brief and the return. This file adds only what differs in this tool.
 - If the user rejects the box, do not call it again. Ask what to change.
 
 ## Commands
-- Run only what the flow needs: the skill scripts and git reads (`status`, `diff`, `log`, `show`).
+- Run only what the flow needs: the skill scripts, git reads (`status`, `diff`, `log`, `show`)
+  and, after the user says yes at delivery, `git add` and `git commit`.
 - Send test and lint runs to `verifier`. Send searches to `scout`.
